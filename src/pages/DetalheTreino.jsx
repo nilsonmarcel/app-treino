@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { listarExerciciosDoTreino } from '../services/treinoService'
+import { supabase } from '../services/supabaseClient'
+import { formatarDataHora } from '../utils/formatarData'
+
+export function DetalheTreino() {
+  const { treinoId } = useParams()
+  const navigate = useNavigate()
+
+  const [treino, setTreino] = useState(null)
+  const [exercicios, setExercicios] = useState([])
+  const [carregando, setCarregando] = useState(true)
+
+  useEffect(() => {
+    async function carregar() {
+      const [{ data: dadosTreino }, exerciciosDoTreino] = await Promise.all([
+        supabase.from('treinos').select('*').eq('id', treinoId).single(),
+        listarExerciciosDoTreino(treinoId),
+      ])
+      setTreino(dadosTreino)
+      setExercicios(exerciciosDoTreino)
+      setCarregando(false)
+    }
+    carregar()
+  }, [treinoId])
+
+  const totalSeries = exercicios.reduce((total, item) => total + item.series.length, 0)
+
+  return (
+    <div className="min-h-screen px-4 py-6">
+      <div className="max-w-md mx-auto">
+        <button
+          onClick={() => navigate('/historico')}
+          className="text-texto-secundario text-sm mb-4"
+        >
+          ← Voltar ao histórico
+        </button>
+
+        {carregando ? (
+          <p className="text-texto-secundario text-sm text-center py-8">Carregando...</p>
+        ) : (
+          <>
+            <div className="mb-6">
+              <h1 className="font-display text-2xl font-semibold">
+                {formatarDataHora(treino.data)}
+              </h1>
+              <p className="text-texto-secundario text-sm mt-1">
+                {exercicios.length} {exercicios.length === 1 ? 'exercício' : 'exercícios'} · {totalSeries} {totalSeries === 1 ? 'série' : 'séries'}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-4">
+              {exercicios.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-superficie border border-borda rounded-xl p-4"
+                >
+                  <h3 className="font-display text-lg font-semibold tracking-wide mb-3">
+                    {item.exercicios.nome}
+                  </h3>
+                  <div className="flex flex-col gap-2">
+                    {item.series.map((serie) => (
+                      <div
+                        key={serie.id}
+                        className="flex items-center justify-between bg-fundo rounded-lg px-3 py-2 text-sm"
+                      >
+                        <span className="text-texto-secundario">Série {serie.numero_serie}</span>
+                        <span className="font-display font-semibold text-base">
+                          {serie.peso}kg <span className="text-texto-secundario font-sans font-normal">x</span> {serie.repeticoes}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

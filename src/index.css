@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Oswald", sans-serif;
+  --font-sans: "Inter", sans-serif;
+
+  --color-fundo: #16171b;
+  --color-superficie: #212227;
+  --color-superficie-alta: #2a2b31;
+  --color-acento: #e6402b;
+  --color-acento-hover: #c93521;
+  --color-texto: #f2f1ed;
+  --color-texto-secundario: #9c9ca3;
+  --color-borda: #34353c;
+}
+
+body {
+  background-color: var(--color-fundo);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+}
