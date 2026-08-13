@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { adicionarSerie } from '../../services/serieService'
+import { removerExercicioDoTreino } from '../../services/treinoService'
+import { LinhaSerie } from './LinhaSerie'
 
 /**
  * Mostra um exercício do treino, suas séries já registradas, e um
@@ -8,15 +11,20 @@ import { adicionarSerie } from '../../services/serieService'
  * o número de toques necessários — nosso principal diferencial de UX.
  */
 export function CardExercicio({
+  treinoId,
   treinoExercicio,
   ultimaCarga,
   onSerieAdicionada,
   onSerieSubstituida,
   onSerieRemovidaLocalmente,
+  onSerieAtualizadaLocalmente,
+  onExercicioRemovido,
 }) {
   const [peso, setPeso] = useState(ultimaCarga?.peso ?? '')
   const [repeticoes, setRepeticoes] = useState(ultimaCarga?.repeticoes ?? '')
   const [salvando, setSalvando] = useState(false)
+  const [removendo, setRemovendo] = useState(false)
+  const navigate = useNavigate()
 
   const series = treinoExercicio.series
 
@@ -25,8 +33,6 @@ export function CardExercicio({
 
     // UI otimista: mostra a série na tela IMEDIATAMENTE, sem esperar o
     // servidor confirmar. Isso elimina a demora percebida pelo usuário.
-    // Usamos um id temporário só para o React conseguir renderizar a lista;
-    // ele é substituído pelo id real assim que o servidor responde.
     const numeroSerie = series.length + 1
     const serieOtimista = {
       id: `temp-${Date.now()}`,
@@ -44,10 +50,8 @@ export function CardExercicio({
         Number(repeticoes),
         numeroSerie
       )
-      // Substitui a série temporária pela real (com o id definitivo do banco)
       onSerieSubstituida(treinoExercicio.id, serieOtimista.id, serieSalva)
-    } catch (err) {
-      // Se der erro de verdade, desfaz a série otimista da tela
+    } catch {
       onSerieRemovidaLocalmente(treinoExercicio.id, serieOtimista.id)
       alert('Não foi possível salvar a série. Verifique sua conexão e tente novamente.')
     } finally {
@@ -55,24 +59,74 @@ export function CardExercicio({
     }
   }
 
+  function handleSerieAtualizada(serieAtualizada) {
+    onSerieAtualizadaLocalmente(treinoExercicio.id, serieAtualizada)
+  }
+
+  function handleSerieRemovida(serieId) {
+    onSerieRemovidaLocalmente(treinoExercicio.id, serieId)
+  }
+
+  async function handleRemoverExercicio() {
+    const aviso =
+      series.length > 0
+        ? `Remover "${treinoExercicio.exercicios.nome}"? As ${series.length} série(s) registradas serão apagadas.`
+        : `Remover "${treinoExercicio.exercicios.nome}" do treino?`
+
+    if (!confirm(aviso)) return
+
+    setRemovendo(true)
+    try {
+      await removerExercicioDoTreino(treinoExercicio.id)
+      onExercicioRemovido(treinoExercicio.id)
+    } catch {
+      alert('Não foi possível remover o exercício. Tente novamente.')
+      setRemovendo(false)
+    }
+  }
+
+  function handleTrocarExercicio() {
+    if (series.length > 0) {
+      const confirmou = confirm(
+        `Esse exercício já tem ${series.length} série(s) registradas. Ao trocar, as séries continuam salvas, mas passam a pertencer ao novo exercício. Deseja continuar?`
+      )
+      if (!confirmou) return
+    }
+    navigate(`/treino/${treinoId}/exercicios?trocar=${treinoExercicio.id}`)
+  }
+
   return (
     <div className="bg-superficie border border-borda rounded-xl p-4">
-      <h3 className="font-display text-lg font-semibold tracking-wide mb-3">
-        {treinoExercicio.exercicios.nome}
-      </h3>
+      <div className="flex items-start justify-between mb-3">
+        <h3 className="font-display text-lg font-semibold tracking-wide">
+          {treinoExercicio.exercicios.nome}
+        </h3>
+        <div className="flex gap-3 shrink-0 ml-2">
+          <button
+            onClick={handleTrocarExercicio}
+            className="text-texto-secundario hover:text-texto text-xs font-medium"
+          >
+            Trocar
+          </button>
+          <button
+            onClick={handleRemoverExercicio}
+            disabled={removendo}
+            className="text-texto-secundario hover:text-acento text-xs font-medium disabled:opacity-40"
+          >
+            Remover
+          </button>
+        </div>
+      </div>
 
       {series.length > 0 && (
         <div className="flex flex-col gap-2 mb-4">
           {series.map((serie) => (
-            <div
+            <LinhaSerie
               key={serie.id}
-              className="flex items-center justify-between bg-fundo rounded-lg px-3 py-2 text-sm"
-            >
-              <span className="text-texto-secundario">Série {serie.numero_serie}</span>
-              <span className="font-display font-semibold text-base">
-                {serie.peso}kg <span className="text-texto-secundario font-sans font-normal">x</span> {serie.repeticoes}
-              </span>
-            </div>
+              serie={serie}
+              onSerieAtualizada={handleSerieAtualizada}
+              onSerieRemovida={handleSerieRemovida}
+            />
           ))}
         </div>
       )}

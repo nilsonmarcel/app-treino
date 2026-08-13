@@ -1,11 +1,20 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { listarGruposMusculares, listarExercicios } from '../services/exercicioService'
-import { adicionarExercicioAoTreino, listarExerciciosDoTreino } from '../services/treinoService'
+import {
+  adicionarExercicioAoTreino,
+  listarExerciciosDoTreino,
+  trocarExercicio,
+} from '../services/treinoService'
 
 export function SelecaoExercicio() {
   const { treinoId } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+
+  // Se veio de "Trocar exercício", esse parâmetro traz o id do item
+  // do treino que deve ser substituído, em vez de adicionar um novo.
+  const treinoExercicioParaTrocar = searchParams.get('trocar')
 
   const [grupos, setGrupos] = useState([])
   const [grupoSelecionado, setGrupoSelecionado] = useState(null)
@@ -27,9 +36,13 @@ export function SelecaoExercicio() {
   }, [])
 
   async function handleSelecionar(exercicioId) {
-    // Descobre a próxima "ordem" com base em quantos exercícios já existem no treino
-    const exerciciosDoTreino = await listarExerciciosDoTreino(treinoId)
-    await adicionarExercicioAoTreino(treinoId, exercicioId, exerciciosDoTreino.length + 1)
+    if (treinoExercicioParaTrocar) {
+      await trocarExercicio(treinoExercicioParaTrocar, exercicioId)
+    } else {
+      // Descobre a próxima "ordem" com base em quantos exercícios já existem no treino
+      const exerciciosDoTreino = await listarExerciciosDoTreino(treinoId)
+      await adicionarExercicioAoTreino(treinoId, exercicioId, exerciciosDoTreino.length + 1)
+    }
     navigate(`/treino/${treinoId}`)
   }
 
@@ -49,7 +62,9 @@ export function SelecaoExercicio() {
           ← Voltar
         </button>
 
-        <h1 className="font-display text-xl font-semibold mb-4">Adicionar exercício</h1>
+        <h1 className="font-display text-xl font-semibold mb-4">
+          {treinoExercicioParaTrocar ? 'Trocar exercício' : 'Adicionar exercício'}
+        </h1>
 
         <input
           type="text"

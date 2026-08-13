@@ -83,6 +83,39 @@ export async function adicionarExercicioAoTreino(treinoId, exercicioId, ordem) {
 }
 
 /**
+ * Troca o exercício de um item do treino, mantendo a mesma posição
+ * (ordem) e as séries já registradas ficam associadas ao novo exercício.
+ * Use com cuidado: se já havia séries registradas, elas passam a
+ * pertencer ao novo exercício — por isso a interface deve confirmar
+ * com o usuário antes de chamar isso quando já houver séries.
+ */
+export async function trocarExercicio(treinoExercicioId, novoExercicioId) {
+  const { data, error } = await supabase
+    .from('treino_exercicios')
+    .update({ exercicio_id: novoExercicioId })
+    .eq('id', treinoExercicioId)
+    .select()
+    .single()
+
+  if (error) throw error
+  return data
+}
+
+/**
+ * Remove um exercício inteiro do treino. Graças ao "on delete cascade"
+ * definido no schema, todas as séries desse exercício são apagadas
+ * automaticamente junto — não precisamos apagar cada série manualmente.
+ */
+export async function removerExercicioDoTreino(treinoExercicioId) {
+  const { error } = await supabase
+    .from('treino_exercicios')
+    .delete()
+    .eq('id', treinoExercicioId)
+
+  if (error) throw error
+}
+
+/**
  * Lista os exercícios de um treino, já com o nome do exercício e
  * todas as séries registradas — tudo que a tela de "treino em
  * andamento" precisa para renderizar de uma vez só.

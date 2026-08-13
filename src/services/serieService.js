@@ -20,6 +20,22 @@ export async function adicionarSerie(treinoExercicioId, peso, repeticoes, numero
 }
 
 /**
+ * Atualiza o peso e/ou repetições de uma série já registrada.
+ * Usado quando o usuário percebe que digitou algo errado.
+ */
+export async function atualizarSerie(serieId, peso, repeticoes) {
+  const { data, error } = await supabase
+    .from('series')
+    .update({ peso, repeticoes })
+    .eq('id', serieId)
+    .select()
+    .single()
+
+  if (error) throw error
+  return data
+}
+
+/**
  * Remove uma série (usuário registrou algo errado por engano).
  */
 export async function removerSerie(serieId) {

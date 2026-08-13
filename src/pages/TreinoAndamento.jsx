@@ -68,6 +68,25 @@ export function TreinoAndamento() {
     )
   }
 
+  function handleSerieAtualizadaLocalmente(treinoExercicioId, serieAtualizada) {
+    setExerciciosDoTreino((atual) =>
+      atual.map((item) =>
+        item.id === treinoExercicioId
+          ? {
+              ...item,
+              series: item.series.map((s) =>
+                s.id === serieAtualizada.id ? serieAtualizada : s
+              ),
+            }
+          : item
+      )
+    )
+  }
+
+  function handleExercicioRemovido(treinoExercicioId) {
+    setExerciciosDoTreino((atual) => atual.filter((item) => item.id !== treinoExercicioId))
+  }
+
   async function handleFinalizar() {
     setFinalizando(true)
     try {
@@ -99,11 +118,14 @@ export function TreinoAndamento() {
             {exerciciosDoTreino.map((item) => (
               <CardExercicio
                 key={item.id}
+                treinoId={treinoId}
                 treinoExercicio={item}
                 ultimaCarga={ultimasCargas[item.id]}
                 onSerieAdicionada={handleSerieAdicionada}
                 onSerieSubstituida={handleSerieSubstituida}
                 onSerieRemovidaLocalmente={handleSerieRemovidaLocalmente}
+                onSerieAtualizadaLocalmente={handleSerieAtualizadaLocalmente}
+                onExercicioRemovido={handleExercicioRemovido}
               />
             ))}
 
