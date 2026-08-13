@@ -7,7 +7,13 @@ import { adicionarSerie } from '../../services/serieService'
  * pré-preenchidos com a última carga usada (peso/reps), reduzindo
  * o número de toques necessários — nosso principal diferencial de UX.
  */
-export function CardExercicio({ treinoExercicio, ultimaCarga, onSerieAdicionada }) {
+export function CardExercicio({
+  treinoExercicio,
+  ultimaCarga,
+  onSerieAdicionada,
+  onSerieSubstituida,
+  onSerieRemovidaLocalmente,
+}) {
   const [peso, setPeso] = useState(ultimaCarga?.peso ?? '')
   const [repeticoes, setRepeticoes] = useState(ultimaCarga?.repeticoes ?? '')
   const [salvando, setSalvando] = useState(false)
@@ -16,15 +22,34 @@ export function CardExercicio({ treinoExercicio, ultimaCarga, onSerieAdicionada 
 
   async function handleAdicionarSerie() {
     if (!peso || !repeticoes) return
+
+    // UI otimista: mostra a série na tela IMEDIATAMENTE, sem esperar o
+    // servidor confirmar. Isso elimina a demora percebida pelo usuário.
+    // Usamos um id temporário só para o React conseguir renderizar a lista;
+    // ele é substituído pelo id real assim que o servidor responde.
+    const numeroSerie = series.length + 1
+    const serieOtimista = {
+      id: `temp-${Date.now()}`,
+      peso: Number(peso),
+      repeticoes: Number(repeticoes),
+      numero_serie: numeroSerie,
+    }
+    onSerieAdicionada(treinoExercicio.id, serieOtimista)
+
     setSalvando(true)
     try {
-      const novaSerie = await adicionarSerie(
+      const serieSalva = await adicionarSerie(
         treinoExercicio.id,
         Number(peso),
         Number(repeticoes),
-        series.length + 1
+        numeroSerie
       )
-      onSerieAdicionada(treinoExercicio.id, novaSerie)
+      // Substitui a série temporária pela real (com o id definitivo do banco)
+      onSerieSubstituida(treinoExercicio.id, serieOtimista.id, serieSalva)
+    } catch (err) {
+      // Se der erro de verdade, desfaz a série otimista da tela
+      onSerieRemovidaLocalmente(treinoExercicio.id, serieOtimista.id)
+      alert('Não foi possível salvar a série. Verifique sua conexão e tente novamente.')
     } finally {
       setSalvando(false)
     }

@@ -38,12 +38,18 @@ export async function criarTreino() {
 
 /**
  * Marca um treino como finalizado.
+ * Usa .select().single() de propósito: se a atualização não afetar
+ * nenhuma linha (ex: por uma regra de permissão), o Supabase não
+ * lança erro sozinho — o .single() força um erro nesse caso, evitando
+ * uma falha SILENCIOSA que deixaria o treino "preso" como em andamento.
  */
 export async function finalizarTreino(treinoId) {
   const { error } = await supabase
     .from('treinos')
     .update({ finalizado: true })
     .eq('id', treinoId)
+    .select()
+    .single()
 
   if (error) throw error
 }

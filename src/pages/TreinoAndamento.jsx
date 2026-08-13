@@ -45,11 +45,36 @@ export function TreinoAndamento() {
     )
   }
 
+  function handleSerieSubstituida(treinoExercicioId, idTemporario, serieReal) {
+    setExerciciosDoTreino((atual) =>
+      atual.map((item) =>
+        item.id === treinoExercicioId
+          ? {
+              ...item,
+              series: item.series.map((s) => (s.id === idTemporario ? serieReal : s)),
+            }
+          : item
+      )
+    )
+  }
+
+  function handleSerieRemovidaLocalmente(treinoExercicioId, idTemporario) {
+    setExerciciosDoTreino((atual) =>
+      atual.map((item) =>
+        item.id === treinoExercicioId
+          ? { ...item, series: item.series.filter((s) => s.id !== idTemporario) }
+          : item
+      )
+    )
+  }
+
   async function handleFinalizar() {
     setFinalizando(true)
     try {
       await finalizarTreino(treinoId)
       navigate('/')
+    } catch (err) {
+      alert('Não foi possível finalizar o treino. Verifique sua conexão e tente novamente.')
     } finally {
       setFinalizando(false)
     }
@@ -77,6 +102,8 @@ export function TreinoAndamento() {
                 treinoExercicio={item}
                 ultimaCarga={ultimasCargas[item.id]}
                 onSerieAdicionada={handleSerieAdicionada}
+                onSerieSubstituida={handleSerieSubstituida}
+                onSerieRemovidaLocalmente={handleSerieRemovidaLocalmente}
               />
             ))}
 

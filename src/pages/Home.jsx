@@ -22,6 +22,13 @@ export function Home() {
   async function handleIniciarTreino() {
     setIniciando(true)
     try {
+      // Revalida antes de criar, para nunca gerar um treino duplicado
+      // caso já exista um em andamento (ex: criado em outra aba/dispositivo).
+      const emAndamento = await buscarTreinoEmAndamento()
+      if (emAndamento) {
+        navigate(`/treino/${emAndamento.id}`)
+        return
+      }
       const treino = await criarTreino()
       navigate(`/treino/${treino.id}`)
     } finally {
