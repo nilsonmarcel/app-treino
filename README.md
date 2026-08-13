@@ -62,5 +62,7 @@ Usamos commits semânticos:
 - [x] Autenticação (login/cadastro)
 - [x] Fluxo de registro de treino
 - [x] Histórico de treinos
+- [x] v1.1 Parte A — editar/remover série, trocar/remover exercício
+- [x] v1.1 Parte B — recolher/expandir exercícios
 
-🎉 **MVP completo!**
+🎉 **MVP + v1.1 (Treino Editável) completos!**
