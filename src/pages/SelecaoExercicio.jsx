@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { listarGruposMusculares, listarExercicios } from '../services/exercicioService'
+import { listarGruposMusculares, listarExercicios, criarExercicio } from '../services/exercicioService'
 import {
   adicionarExercicioAoTreino,
   listarExerciciosDoTreino,
@@ -21,6 +21,9 @@ export function SelecaoExercicio() {
   const [exercicios, setExercicios] = useState([])
   const [busca, setBusca] = useState('')
   const [carregando, setCarregando] = useState(true)
+  const [criandoExercicio, setCriandoExercicio] = useState(false)
+  const [novoGrupoId, setNovoGrupoId] = useState('')
+  const [salvandoNovo, setSalvandoNovo] = useState(false)
 
   useEffect(() => {
     async function carregar() {
@@ -44,6 +47,22 @@ export function SelecaoExercicio() {
       await adicionarExercicioAoTreino(treinoId, exercicioId, exerciciosDoTreino.length + 1)
     }
     navigate(`/treino/${treinoId}`)
+  }
+
+  async function handleCriarExercicio(e) {
+    e.preventDefault()
+    if (!busca.trim() || !novoGrupoId) return
+
+    setSalvandoNovo(true)
+    try {
+      const novoExercicio = await criarExercicio(busca.trim(), novoGrupoId)
+      // Já usa o exercício recém-criado direto no treino — é isso que o
+      // usuário queria ao chegar até aqui, não só cadastrar por cadastrar.
+      await handleSelecionar(novoExercicio.id)
+    } catch {
+      alert('Não foi possível criar o exercício. Tente novamente.')
+      setSalvandoNovo(false)
+    }
   }
 
   const exerciciosFiltrados = exercicios.filter((ex) => {
@@ -111,15 +130,91 @@ export function SelecaoExercicio() {
                 key={exercicio.id}
                 onClick={() => handleSelecionar(exercicio.id)}
                 className="text-left bg-superficie border border-borda rounded-lg px-4 py-3.5
-                           hover:border-acento transition-colors"
+                           hover:border-acento transition-colors flex items-center justify-between"
               >
-                {exercicio.nome}
+                <span>{exercicio.nome}</span>
+                {exercicio.usuario_id && (
+                  <span className="text-texto-secundario text-xs shrink-0 ml-2">Meu</span>
+                )}
               </button>
             ))}
+
             {exerciciosFiltrados.length === 0 && (
-              <p className="text-texto-secundario text-sm text-center py-8">
+              <p className="text-texto-secundario text-sm text-center py-4">
                 Nenhum exercício encontrado.
               </p>
+            )}
+
+            {!criandoExercicio ? (
+              <button
+                onClick={() => setCriandoExercicio(true)}
+                className="text-left text-acento font-medium px-4 py-3.5 border border-dashed
+                           border-borda rounded-lg hover:border-acento transition-colors"
+              >
+                + Criar exercício{busca.trim() ? `: "${busca.trim()}"` : ''}
+              </button>
+            ) : (
+              <form
+                onSubmit={handleCriarExercicio}
+                className="bg-superficie border border-borda rounded-lg p-4 flex flex-col gap-3"
+              >
+                <div>
+                  <label className="text-xs text-texto-secundario mb-1 block">
+                    Nome do exercício
+                  </label>
+                  <input
+                    type="text"
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Ex: Supino Máquina Smith"
+                    required
+                    autoFocus
+                    className="w-full rounded-lg bg-fundo border border-borda px-3 py-2.5
+                               focus:outline-none focus:border-acento"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-texto-secundario mb-1 block">
+                    Grupo muscular
+                  </label>
+                  <select
+                    value={novoGrupoId}
+                    onChange={(e) => setNovoGrupoId(e.target.value)}
+                    required
+                    className="w-full rounded-lg bg-fundo border border-borda px-3 py-2.5
+                               focus:outline-none focus:border-acento"
+                  >
+                    <option value="" disabled>
+                      Selecione...
+                    </option>
+                    {grupos.map((grupo) => (
+                      <option key={grupo.id} value={grupo.id}>
+                        {grupo.nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="text-texto-secundario text-xs">
+                  Esse exercício ficará disponível só para você, e já será adicionado ao treino.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={salvandoNovo}
+                    className="flex-1 rounded-lg bg-acento hover:bg-acento-hover disabled:opacity-40
+                               text-white font-semibold py-2.5"
+                  >
+                    {salvandoNovo ? 'Criando...' : 'Criar e adicionar'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCriandoExercicio(false)}
+                    className="text-texto-secundario text-sm px-3"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         )}

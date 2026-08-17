@@ -2,21 +2,32 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { Button } from '../components/ui/Button'
-import { buscarTreinoEmAndamento, criarTreino } from '../services/treinoService'
+import {
+  buscarTreinoEmAndamento,
+  buscarUltimoTreinoFinalizado,
+  criarTreino,
+  duplicarTreino,
+} from '../services/treinoService'
+import { formatarData } from '../utils/formatarData'
 
 export function Home() {
   const { usuario, sair } = useAuth()
   const navigate = useNavigate()
 
   const [treinoEmAndamento, setTreinoEmAndamento] = useState(null)
+  const [ultimoTreino, setUltimoTreino] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [iniciando, setIniciando] = useState(false)
+  const [duplicando, setDuplicando] = useState(false)
 
   useEffect(() => {
-    buscarTreinoEmAndamento().then((treino) => {
-      setTreinoEmAndamento(treino)
-      setCarregando(false)
-    })
+    Promise.all([buscarTreinoEmAndamento(), buscarUltimoTreinoFinalizado()]).then(
+      ([emAndamento, ultimo]) => {
+        setTreinoEmAndamento(emAndamento)
+        setUltimoTreino(ultimo)
+        setCarregando(false)
+      }
+    )
   }, [])
 
   async function handleIniciarTreino() {
@@ -36,6 +47,21 @@ export function Home() {
     }
   }
 
+  async function handleRepetirTreino() {
+    setDuplicando(true)
+    try {
+      const emAndamento = await buscarTreinoEmAndamento()
+      if (emAndamento) {
+        navigate(`/treino/${emAndamento.id}`)
+        return
+      }
+      const treino = await duplicarTreino(ultimoTreino.id)
+      navigate(`/treino/${treino.id}`)
+    } finally {
+      setDuplicando(false)
+    }
+  }
+
   const primeiroNome = usuario?.email?.split('@')[0]
 
   return (
@@ -47,17 +73,31 @@ export function Home() {
         </h1>
 
         {!carregando && (
-          <>
+          <div className="flex flex-col gap-3">
             {treinoEmAndamento ? (
               <Button onClick={() => navigate(`/treino/${treinoEmAndamento.id}`)}>
                 Continuar treino
               </Button>
             ) : (
-              <Button onClick={handleIniciarTreino} disabled={iniciando}>
-                {iniciando ? 'Iniciando...' : 'Iniciar treino'}
-              </Button>
+              <>
+                <Button onClick={handleIniciarTreino} disabled={iniciando}>
+                  {iniciando ? 'Iniciando...' : 'Iniciar treino'}
+                </Button>
+
+                {ultimoTreino && (
+                  <Button
+                    variant="secundaria"
+                    onClick={handleRepetirTreino}
+                    disabled={duplicando}
+                  >
+                    {duplicando
+                      ? 'Preparando...'
+                      : `Repetir treino de ${formatarData(ultimoTreino.data)}`}
+                  </Button>
+                )}
+              </>
             )}
-          </>
+          </div>
         )}
 
         <button

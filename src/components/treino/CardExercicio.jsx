@@ -24,7 +24,13 @@ export function CardExercicio({
   const [repeticoes, setRepeticoes] = useState(ultimaCarga?.repeticoes ?? '')
   const [salvando, setSalvando] = useState(false)
   const [removendo, setRemovendo] = useState(false)
-  const [expandidoPeloUsuario, setExpandidoPeloUsuario] = useState(true)
+  const [expandidoPeloUsuario, setExpandidoPeloUsuario] = useState(
+    // Se o exercício já chegou com séries (ex: ao reabrir um treino em
+    // andamento), começa recolhido. Se está vazio (acabou de ser
+    // adicionado nesta sessão), começa expandido — o usuário está no
+    // meio do fluxo de registro e não deve ver o card fechar sozinho.
+    () => treinoExercicio.series.length === 0
+  )
   const navigate = useNavigate()
 
   const series = treinoExercicio.series

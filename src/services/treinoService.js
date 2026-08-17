@@ -19,6 +19,23 @@ export async function buscarTreinoEmAndamento() {
 }
 
 /**
+ * Busca o último treino finalizado do usuário — usado para oferecer
+ * a opção "Repetir treino" na Home.
+ */
+export async function buscarUltimoTreinoFinalizado() {
+  const { data, error } = await supabase
+    .from('treinos')
+    .select('*')
+    .eq('finalizado', true)
+    .order('data', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) throw error
+  return data
+}
+
+/**
  * Cria um novo treino (sessão) para o usuário logado.
  * O usuario_id é preenchido automaticamente pelo Supabase via RLS,
  * mas aqui precisamos informar explicitamente para o insert funcionar.
@@ -113,6 +130,28 @@ export async function removerExercicioDoTreino(treinoExercicioId) {
     .eq('id', treinoExercicioId)
 
   if (error) throw error
+}
+
+/**
+ * Cria um novo treino copiando a LISTA DE EXERCÍCIOS de um treino anterior,
+ * na mesma ordem. As séries (peso/reps) NÃO são copiadas de propósito —
+ * cada dia de treino deve registrar sua própria carga. O pré-preenchimento
+ * com a última carga usada (buscarUltimaCarga) já resolve a conveniência
+ * de não precisar redigitar o peso do zero.
+ */
+export async function duplicarTreino(treinoOrigemId) {
+  const exerciciosOrigem = await listarExerciciosDoTreino(treinoOrigemId)
+
+  const novoTreino = await criarTreino()
+
+  // Adiciona os exercícios em sequência, preservando a ordem original.
+  // Feito um por um (não em paralelo) para garantir que a ordem final
+  // no banco reflita exatamente a ordem do treino de origem.
+  for (const item of exerciciosOrigem) {
+    await adicionarExercicioAoTreino(novoTreino.id, item.exercicios.id, item.ordem)
+  }
+
+  return novoTreino
 }
 
 /**

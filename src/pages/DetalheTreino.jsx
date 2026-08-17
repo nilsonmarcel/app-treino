@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { listarExerciciosDoTreino } from '../services/treinoService'
+import {
+  listarExerciciosDoTreino,
+  buscarTreinoEmAndamento,
+  duplicarTreino,
+} from '../services/treinoService'
 import { supabase } from '../services/supabaseClient'
 import { formatarDataHora } from '../utils/formatarData'
+import { Button } from '../components/ui/Button'
 
 export function DetalheTreino() {
   const { treinoId } = useParams()
@@ -11,6 +16,7 @@ export function DetalheTreino() {
   const [treino, setTreino] = useState(null)
   const [exercicios, setExercicios] = useState([])
   const [carregando, setCarregando] = useState(true)
+  const [duplicando, setDuplicando] = useState(false)
 
   useEffect(() => {
     async function carregar() {
@@ -24,6 +30,23 @@ export function DetalheTreino() {
     }
     carregar()
   }, [treinoId])
+
+  async function handleRepetirEsteTreino() {
+    setDuplicando(true)
+    try {
+      // Mesma proteção que já usamos na Home: nunca deixa criar um treino
+      // novo se já existir um em andamento — evita duplicados acidentais.
+      const emAndamento = await buscarTreinoEmAndamento()
+      if (emAndamento) {
+        navigate(`/treino/${emAndamento.id}`)
+        return
+      }
+      const novoTreino = await duplicarTreino(treinoId)
+      navigate(`/treino/${novoTreino.id}`)
+    } finally {
+      setDuplicando(false)
+    }
+  }
 
   const totalSeries = exercicios.reduce((total, item) => total + item.series.length, 0)
 
@@ -74,6 +97,12 @@ export function DetalheTreino() {
                   </div>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-6">
+              <Button onClick={handleRepetirEsteTreino} disabled={duplicando}>
+                {duplicando ? 'Preparando...' : 'Repetir este treino'}
+              </Button>
             </div>
           </>
         )}

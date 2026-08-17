@@ -29,6 +29,24 @@ export async function listarExercicios(grupoMuscularId = null) {
 }
 
 /**
+ * Cria um exercício personalizado, privado do usuário logado.
+ * O usuario_id preenchido é o que faz o RLS restringir a visibilidade
+ * desse exercício só para quem criou (veja a política no schema).
+ */
+export async function criarExercicio(nome, grupoMuscularId) {
+  const { data: { user } } = await supabase.auth.getUser()
+
+  const { data, error } = await supabase
+    .from('exercicios')
+    .insert({ nome, grupo_muscular_id: grupoMuscularId, usuario_id: user.id })
+    .select()
+    .single()
+
+  if (error) throw error
+  return data
+}
+
+/**
  * Busca a última série registrada pelo usuário para um exercício específico,
  * em qualquer treino anterior. Usada para pré-preencher peso/repetições
  * (reduz fricção no registro, um dos nossos diferenciais de produto).
