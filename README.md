@@ -64,5 +64,7 @@ Usamos commits semânticos:
 - [x] Histórico de treinos
 - [x] v1.1 Parte A — editar/remover série, trocar/remover exercício
 - [x] v1.1 Parte B — recolher/expandir exercícios
+- [x] Nome do treino e coluna "Anterior" série a série
+- [x] Histórico e evolução por exercício (gráfico de carga máxima)
 
 🎉 **MVP + v1.1 (Treino Editável) completos!**

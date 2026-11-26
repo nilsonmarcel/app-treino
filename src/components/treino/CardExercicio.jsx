@@ -160,6 +160,15 @@ export function CardExercicio({
           <button
             onClick={(e) => {
               e.stopPropagation()
+              navigate(`/exercicio/${treinoExercicio.exercicios.id}`)
+            }}
+            className="text-texto-secundario hover:text-texto text-xs font-medium"
+          >
+            Histórico
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
               handleTrocarExercicio()
             }}
             className="text-texto-secundario hover:text-texto text-xs font-medium"

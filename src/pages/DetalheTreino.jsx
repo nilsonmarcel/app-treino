@@ -80,9 +80,15 @@ export function DetalheTreino() {
                   key={item.id}
                   className="bg-superficie border border-borda rounded-xl p-4"
                 >
-                  <h3 className="font-display text-lg font-semibold tracking-wide mb-3">
-                    {item.exercicios.nome}
-                  </h3>
+                  <button
+                    onClick={() => navigate(`/exercicio/${item.exercicios.id}`)}
+                    className="flex items-center justify-between w-full text-left mb-3 group"
+                  >
+                    <h3 className="font-display text-lg font-semibold tracking-wide group-hover:text-acento transition-colors">
+                      {item.exercicios.nome}
+                    </h3>
+                    <span className="text-texto-secundario text-xs shrink-0 ml-2">Evolução →</span>
+                  </button>
                   <div className="flex flex-col gap-2">
                     {item.series.map((serie) => (
                       <div

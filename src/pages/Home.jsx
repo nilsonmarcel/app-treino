@@ -108,6 +108,13 @@ export function Home() {
         </button>
 
         <button
+          onClick={() => navigate('/evolucao')}
+          className="text-texto-secundario text-sm mt-4 hover:text-texto transition-colors block w-full"
+        >
+          Evolução
+        </button>
+
+        <button
           onClick={sair}
           className="text-texto-secundario text-sm mt-4 hover:text-texto transition-colors"
         >
