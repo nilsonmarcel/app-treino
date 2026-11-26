@@ -30,10 +30,17 @@ export function HistoricoExercicio() {
 
   const resumo = resumoEvolucao(sessoes)
 
+  // Aberta por link direto (sem tela anterior no app), "voltar" no histórico
+  // do navegador sairia do app — nesse caso vai para a lista de evolução.
+  function handleVoltar() {
+    if (window.history.state?.idx > 0) navigate(-1)
+    else navigate('/evolucao')
+  }
+
   return (
     <div className="min-h-screen px-4 py-6">
       <div className="max-w-md mx-auto">
-        <button onClick={() => navigate(-1)} className="text-texto-secundario text-sm mb-4">
+        <button onClick={handleVoltar} className="text-texto-secundario text-sm mb-4">
           ← Voltar
         </button>
 
@@ -63,7 +70,7 @@ export function HistoricoExercicio() {
               </p>
             ) : (
               <>
-                <GraficoEvolucao sessoes={sessoes} />
+                <GraficoEvolucao key={exercicioId} sessoes={sessoes} />
 
                 <div className="flex flex-col gap-3 mt-6">
                   {sessoes.map((sessao) => (

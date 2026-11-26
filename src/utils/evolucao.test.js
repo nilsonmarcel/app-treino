@@ -111,6 +111,19 @@ describe('escalarPontos', () => {
   })
 })
 
+describe('escalarPontos com peso zero', () => {
+  it('não gera faixa negativa para exercício sem carga', () => {
+    const sessoes = [
+      { data: '2026-11-08', pesoMaximo: 0 },
+      { data: '2026-11-01', pesoMaximo: 0 },
+    ]
+    const { min, max, pontos } = escalarPontos(sessoes, 320, 160, 24)
+    expect(min).toBe(0)
+    expect(max).toBe(2)
+    expect(pontos.every((p) => Number.isFinite(p.y))).toBe(true)
+  })
+})
+
 describe('resumirExerciciosFeitos', () => {
   it('conta sessões por treino distinto e ordena pela última data', () => {
     const supino = { id: 's', nome: 'Supino' }

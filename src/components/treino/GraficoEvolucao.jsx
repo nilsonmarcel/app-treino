@@ -4,7 +4,7 @@ import { formatarData } from '../../utils/formatarData'
 
 const LARGURA = 320
 const ALTURA = 160
-const MARGEM = 24
+const MARGEM = 30
 
 /**
  * Gráfico de linha (SVG puro, sem biblioteca) da carga máxima usada em cada
@@ -33,7 +33,8 @@ export function GraficoEvolucao({ sessoes }) {
           <g key={peso}>
             <line x1={MARGEM} x2={LARGURA - MARGEM} y1={yDoPeso(peso)} y2={yDoPeso(peso)}
                   stroke="var(--color-borda)" strokeDasharray="3 4" />
-            <text x={2} y={yDoPeso(peso) + 3} fontSize="9" fill="var(--color-texto-secundario)">
+            <text x={MARGEM - 4} y={yDoPeso(peso) + 3} fontSize="9" textAnchor="end"
+                  fill="var(--color-texto-secundario)">
               {Number(peso.toFixed(1))}
             </text>
           </g>

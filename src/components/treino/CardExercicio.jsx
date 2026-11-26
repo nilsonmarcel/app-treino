@@ -156,22 +156,30 @@ export function CardExercicio({
             )}
           </div>
         </button>
-        <div className="flex gap-3 shrink-0 ml-2">
+        <div className="flex items-center gap-1 shrink-0 ml-2">
+          {/* Ícone em vez de texto: três rótulos não cabem ao lado do nome
+              do exercício numa tela de celular. */}
           <button
             onClick={(e) => {
               e.stopPropagation()
               navigate(`/exercicio/${treinoExercicio.exercicios.id}`)
             }}
-            className="text-texto-secundario hover:text-texto text-xs font-medium"
+            aria-label="Ver evolução do exercício"
+            title="Evolução"
+            className="text-texto-secundario hover:text-texto px-2 py-2 -my-2"
           >
-            Histórico
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                 strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 13l4-5 3 3 5-7" />
+              <path d="M10 4h4v4" />
+            </svg>
           </button>
           <button
             onClick={(e) => {
               e.stopPropagation()
               handleTrocarExercicio()
             }}
-            className="text-texto-secundario hover:text-texto text-xs font-medium"
+            className="text-texto-secundario hover:text-texto text-xs font-medium px-1.5 py-2 -my-2"
           >
             Trocar
           </button>
@@ -181,7 +189,7 @@ export function CardExercicio({
               handleRemoverExercicio()
             }}
             disabled={removendo}
-            className="text-texto-secundario hover:text-acento text-xs font-medium disabled:opacity-40"
+            className="text-texto-secundario hover:text-acento text-xs font-medium px-1.5 py-2 -my-2 disabled:opacity-40"
           >
             Remover
           </button>

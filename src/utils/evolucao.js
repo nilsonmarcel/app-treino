@@ -78,10 +78,11 @@ export function escalarPontos(sessoes, largura, altura, margem) {
 
   let min = Math.min(...pesos)
   let max = Math.max(...pesos)
-  // Todas as cargas iguais: abre uma faixa de ±1kg para a linha ficar no meio.
+  // Todas as cargas iguais: abre uma faixa de 2kg em volta para a linha não
+  // ficar sem altura — sem descer abaixo de 0 (exercício sem carga).
   if (min === max) {
-    min -= 1
-    max += 1
+    min = Math.max(0, min - 1)
+    max = min + 2
   }
 
   const areaX = largura - margem * 2
