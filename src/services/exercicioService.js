@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { agruparSessoes, resumirExerciciosFeitos } from '../utils/evolucao'
 
 /**
  * Lista todos os grupos musculares (catálogo fixo do app).
@@ -84,4 +85,51 @@ export async function buscarHistoricoSeries(exercicioId) {
 
   if (erro2) throw erro2
   return series
+}
+
+/**
+ * Busca nome/id de um exercício (cabeçalho da tela de histórico).
+ */
+export async function buscarExercicio(exercicioId) {
+  const { data, error } = await supabase
+    .from('exercicios')
+    .select('id, nome')
+    .eq('id', exercicioId)
+    .single()
+
+  if (error) throw error
+  return data
+}
+
+/**
+ * Todas as vezes que o usuário fez um exercício em treinos FINALIZADOS,
+ * agrupadas em sessões (uma por treino), mais recente primeiro, com todas
+ * as séries de cada sessão. Base da tela de histórico/evolução.
+ */
+export async function buscarHistoricoCompleto(exercicioId) {
+  const { data, error } = await supabase
+    .from('treino_exercicios')
+    .select(
+      'treinos!inner(id, data, nome, finalizado), series!inner(numero_serie, peso, repeticoes)'
+    )
+    .eq('exercicio_id', exercicioId)
+    .eq('treinos.finalizado', true)
+
+  if (error) throw error
+  return agruparSessoes(data)
+}
+
+/**
+ * Lista os exercícios que o usuário já fez (em treinos finalizados e com
+ * pelo menos uma série), com nº de sessões e data da última. Usada na
+ * tela "Evolução".
+ */
+export async function listarExerciciosComHistorico() {
+  const { data, error } = await supabase
+    .from('treino_exercicios')
+    .select('exercicios(id, nome), treinos!inner(id, data, finalizado), series!inner(id)')
+    .eq('treinos.finalizado', true)
+
+  if (error) throw error
+  return resumirExerciciosFeitos(data)
 }
