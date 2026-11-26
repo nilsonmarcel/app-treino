@@ -3,6 +3,20 @@
  * dos serviços (Supabase) para poderem ser testadas sem banco.
  */
 
+/**
+ * O Supabase (PostgREST) devolve no máximo 1000 linhas por consulta.
+ * Busca página por página (`buscarPagina(de, ate)`, índices inclusivos)
+ * até vir uma página incompleta, e junta tudo.
+ */
+export async function buscarTodasAsPaginas(buscarPagina, tamanho = 1000) {
+  const todas = []
+  for (let de = 0; ; de += tamanho) {
+    const pagina = await buscarPagina(de, de + tamanho - 1)
+    todas.push(...pagina)
+    if (pagina.length < tamanho) return todas
+  }
+}
+
 const porDataDesc = (a, b) => new Date(b.data) - new Date(a.data)
 
 /**
@@ -22,13 +36,19 @@ export function agruparSessoes(linhas) {
     const sessao = porTreino.get(id)
     for (const serie of linha.series) {
       // O Supabase devolve colunas numeric como string ("22.50").
-      sessao.series.push({ ...serie, peso: Number(serie.peso) })
+      sessao.series.push({ ...serie, peso: Number(serie.peso), ordem: linha.ordem ?? 0 })
     }
   }
 
   return [...porTreino.values()]
     .map((sessao) => {
-      const series = [...sessao.series].sort((a, b) => a.numero_serie - b.numero_serie)
+      // Ordena pela posição do exercício no treino e depois pelo nº da série,
+      // e renumera 1..n: cada entrada do treino numera as próprias séries a
+      // partir de 1 (e remover uma série deixa buraco), então o número salvo
+      // não serve para exibição quando o exercício aparece duas vezes.
+      const series = [...sessao.series]
+        .sort((a, b) => a.ordem - b.ordem || a.numero_serie - b.numero_serie)
+        .map(({ ordem: _ordem, ...serie }, i) => ({ ...serie, numero_serie: i + 1 }))
       return { ...sessao, series, pesoMaximo: Math.max(...series.map((s) => s.peso)) }
     })
     .sort(porDataDesc)

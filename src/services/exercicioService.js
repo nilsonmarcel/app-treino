@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient'
-import { agruparSessoes, resumirExerciciosFeitos } from '../utils/evolucao'
+import { agruparSessoes, resumirExerciciosFeitos, buscarTodasAsPaginas } from '../utils/evolucao'
 
 /**
  * Lista todos os grupos musculares (catálogo fixo do app).
@@ -107,16 +107,21 @@ export async function buscarExercicio(exercicioId) {
  * as séries de cada sessão. Base da tela de histórico/evolução.
  */
 export async function buscarHistoricoCompleto(exercicioId) {
-  const { data, error } = await supabase
-    .from('treino_exercicios')
-    .select(
-      'treinos!inner(id, data, nome, finalizado), series!inner(numero_serie, peso, repeticoes)'
-    )
-    .eq('exercicio_id', exercicioId)
-    .eq('treinos.finalizado', true)
+  const linhas = await buscarTodasAsPaginas(async (de, ate) => {
+    const { data, error } = await supabase
+      .from('treino_exercicios')
+      .select(
+        'id, ordem, treinos!inner(id, data, nome, finalizado), series!inner(id, numero_serie, peso, repeticoes)'
+      )
+      .eq('exercicio_id', exercicioId)
+      .eq('treinos.finalizado', true)
+      .order('id')
+      .range(de, ate)
 
-  if (error) throw error
-  return agruparSessoes(data)
+    if (error) throw error
+    return data
+  })
+  return agruparSessoes(linhas)
 }
 
 /**
@@ -125,11 +130,18 @@ export async function buscarHistoricoCompleto(exercicioId) {
  * tela "Evolução".
  */
 export async function listarExerciciosComHistorico() {
-  const { data, error } = await supabase
-    .from('treino_exercicios')
-    .select('exercicios(id, nome), treinos!inner(id, data, finalizado), series!inner(id)')
-    .eq('treinos.finalizado', true)
+  // Uma linha por exercício feito em cada treino: passa de 1000 em menos de
+  // um ano de uso, por isso a busca é paginada (ordem estável por id).
+  const linhas = await buscarTodasAsPaginas(async (de, ate) => {
+    const { data, error } = await supabase
+      .from('treino_exercicios')
+      .select('id, exercicios(id, nome), treinos!inner(id, data, finalizado), series!inner(id)')
+      .eq('treinos.finalizado', true)
+      .order('id')
+      .range(de, ate)
 
-  if (error) throw error
-  return resumirExerciciosFeitos(data)
+    if (error) throw error
+    return data
+  })
+  return resumirExerciciosFeitos(linhas)
 }

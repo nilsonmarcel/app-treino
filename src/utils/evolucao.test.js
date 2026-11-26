@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  buscarTodasAsPaginas,
   agruparSessoes,
   resumoEvolucao,
   escalarPontos,
@@ -30,6 +31,42 @@ describe('agruparSessoes', () => {
     expect(sessoes[1]).toMatchObject({ treinoId: 'a', nome: 'Treino A', pesoMaximo: 22.5 })
     expect(sessoes[1].series.map((s) => s.numero_serie)).toEqual([1, 2, 3])
     expect(sessoes[1].series[2].peso).toBe(22.5)
+  })
+})
+
+describe('agruparSessoes com exercício repetido no treino', () => {
+  it('mantém a ordem das entradas e renumera as séries 1..n sem repetir', () => {
+    const serie = (id, n, peso) => ({ id, numero_serie: n, peso, repeticoes: 10 })
+    const linhas = [
+      { ordem: 2, treinos: treinoA, series: [serie('d', 1, 30), serie('e', 2, 30)] },
+      { ordem: 1, treinos: treinoA, series: [serie('b', 2, 20), serie('a', 1, 20)] },
+    ]
+    const [sessao] = agruparSessoes(linhas)
+    expect(sessao.series.map((s) => s.id)).toEqual(['a', 'b', 'd', 'e'])
+    expect(sessao.series.map((s) => s.numero_serie)).toEqual([1, 2, 3, 4])
+  })
+
+  it('renumera quando há buraco por série removida', () => {
+    const linhas = [
+      { ordem: 1, treinos: treinoA, series: [
+        { id: 'x', numero_serie: 2, peso: 20, repeticoes: 10 },
+        { id: 'y', numero_serie: 3, peso: 20, repeticoes: 10 },
+      ] },
+    ]
+    expect(agruparSessoes(linhas)[0].series.map((s) => s.numero_serie)).toEqual([1, 2])
+  })
+})
+
+describe('buscarTodasAsPaginas', () => {
+  it('continua buscando enquanto a página vier cheia', async () => {
+    const dados = Array.from({ length: 5 }, (_, i) => i)
+    const chamadas = []
+    const resultado = await buscarTodasAsPaginas(async (de, ate) => {
+      chamadas.push([de, ate])
+      return dados.slice(de, ate + 1)
+    }, 2)
+    expect(resultado).toEqual([0, 1, 2, 3, 4])
+    expect(chamadas).toEqual([[0, 1], [2, 3], [4, 5]])
   })
 })
 

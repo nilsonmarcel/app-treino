@@ -83,7 +83,7 @@ export function HistoricoExercicio() {
                       </p>
                       <div className="flex flex-col gap-1">
                         {sessao.series.map((serie) => (
-                          <div key={serie.numero_serie} className="flex gap-4 text-sm">
+                          <div key={serie.id} className="flex gap-4 text-sm">
                             <span className="text-texto-secundario w-4 text-center">
                               {serie.numero_serie}
                             </span>
