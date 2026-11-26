@@ -8,6 +8,8 @@ import {
 } from '../services/treinoService'
 import { buscarHistoricoSeries } from '../services/exercicioService'
 import { CardExercicio } from '../components/treino/CardExercicio'
+import { BarraDescanso } from '../components/treino/BarraDescanso'
+import { useTimerDescanso } from '../hooks/useTimerDescanso'
 
 export function TreinoAndamento() {
   const { treinoId } = useParams()
@@ -21,6 +23,7 @@ export function TreinoAndamento() {
   const [editandoNome, setEditandoNome] = useState(false)
   const [nomeEmEdicao, setNomeEmEdicao] = useState('')
   const [salvandoNome, setSalvandoNome] = useState(false)
+  const descanso = useTimerDescanso(treinoId)
 
   const carregarTreino = useCallback(async () => {
     const [dadosTreino, exercicios] = await Promise.all([
@@ -133,7 +136,7 @@ export function TreinoAndamento() {
   const totalSeries = exerciciosDoTreino.reduce((total, item) => total + item.series.length, 0)
 
   return (
-    <div className="min-h-screen px-4 py-6 pb-28">
+    <div className={`min-h-screen px-4 py-6 ${descanso.ativo ? 'pb-52' : 'pb-28'}`}>
       <div className="max-w-md mx-auto">
         <div className="mb-6">
           {editandoNome ? (
@@ -189,6 +192,7 @@ export function TreinoAndamento() {
                 onSerieRemovidaLocalmente={handleSerieRemovidaLocalmente}
                 onSerieAtualizadaLocalmente={handleSerieAtualizadaLocalmente}
                 onExercicioRemovido={handleExercicioRemovido}
+                onDescansoIniciar={descanso.iniciar}
               />
             ))}
 
@@ -203,6 +207,16 @@ export function TreinoAndamento() {
 
       {/* Barra fixa inferior: ações principais sempre acessíveis com o polegar */}
       <div className="fixed bottom-0 left-0 right-0 bg-fundo border-t border-borda p-4">
+        {descanso.ativo && (
+          <div className="max-w-md mx-auto">
+            <BarraDescanso
+              restante={descanso.restante}
+              total={descanso.total}
+              onAjustar={descanso.ajustar}
+              onPular={descanso.pular}
+            />
+          </div>
+        )}
         <div className="max-w-md mx-auto flex gap-3">
           <button
             onClick={() => navigate(`/treino/${treinoId}/exercicios`)}

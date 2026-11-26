@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { adicionarSerie } from '../../services/serieService'
 import { removerExercicioDoTreino } from '../../services/treinoService'
 import { LinhaSerie } from './LinhaSerie'
+import { formatarTempo, lerDescanso, salvarDescanso } from '../../utils/descanso'
 
 /**
  * Mostra um exercício do treino como uma tabela de séries:
@@ -22,6 +23,7 @@ export function CardExercicio({
   onSerieRemovidaLocalmente,
   onSerieAtualizadaLocalmente,
   onExercicioRemovido,
+  onDescansoIniciar,
 }) {
   const series = treinoExercicio.series
   const proximoNumero = series.length + 1
@@ -38,6 +40,8 @@ export function CardExercicio({
   const [repeticoes, setRepeticoes] = useState(historicoProximaSerie?.repeticoes ?? '')
   const [salvando, setSalvando] = useState(false)
   const [removendo, setRemovendo] = useState(false)
+  const exercicioId = treinoExercicio.exercicios.id
+  const [descanso, setDescanso] = useState(() => lerDescanso(exercicioId))
   const [expandidoPeloUsuario, setExpandidoPeloUsuario] = useState(
     () => treinoExercicio.series.length === 0
   )
@@ -71,6 +75,7 @@ export function CardExercicio({
       numero_serie: numeroSerie,
     }
     onSerieAdicionada(treinoExercicio.id, serieOtimista)
+    onDescansoIniciar?.(descanso)
 
     setSalvando(true)
     try {
@@ -87,6 +92,10 @@ export function CardExercicio({
     } finally {
       setSalvando(false)
     }
+  }
+
+  function handleAjustarDescanso(delta) {
+    setDescanso(salvarDescanso(exercicioId, descanso + delta))
   }
 
   function handleSerieAtualizada(serieAtualizada) {
@@ -250,6 +259,27 @@ export function CardExercicio({
             disabled={salvando || !peso || !repeticoes}
             aria-label="Adicionar série"
             className="text-acento text-center text-xl leading-none disabled:opacity-40"
+          >
+            +
+          </button>
+        </div>
+      )}
+
+      {expandido && (
+        <div className="flex items-center justify-end gap-1 mt-3 text-xs text-texto-secundario">
+          <span>Descanso</span>
+          <button
+            onClick={() => handleAjustarDescanso(-15)}
+            aria-label="Diminuir descanso em 15 segundos"
+            className="px-2 py-1.5 hover:text-texto"
+          >
+            −
+          </button>
+          <span className="font-display text-sm text-texto tabular-nums">{formatarTempo(descanso)}</span>
+          <button
+            onClick={() => handleAjustarDescanso(15)}
+            aria-label="Aumentar descanso em 15 segundos"
+            className="px-2 py-1.5 hover:text-texto"
           >
             +
           </button>
