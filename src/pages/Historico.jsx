@@ -45,12 +45,19 @@ export function Historico() {
                 key={treino.id}
                 onClick={() => navigate(`/historico/${treino.id}`)}
                 className="text-left bg-superficie border border-borda rounded-xl px-4 py-4
-                           hover:border-acento transition-colors flex items-center justify-between"
+                           hover:border-acento transition-colors flex items-center justify-between gap-2"
               >
-                <span className="font-display text-lg font-medium">
-                  {formatarData(treino.data)}
-                </span>
-                <span className="text-texto-secundario text-sm">Ver detalhes →</span>
+                <div className="min-w-0">
+                  <span className="font-display text-lg font-medium block truncate">
+                    {treino.nome || formatarData(treino.data)}
+                  </span>
+                  {treino.nome && (
+                    <span className="text-texto-secundario text-xs">
+                      {formatarData(treino.data)}
+                    </span>
+                  )}
+                </div>
+                <span className="text-texto-secundario text-sm shrink-0">Ver detalhes →</span>
               </button>
             ))}
           </div>

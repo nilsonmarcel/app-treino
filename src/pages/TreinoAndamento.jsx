@@ -1,33 +1,45 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { listarExerciciosDoTreino, finalizarTreino } from '../services/treinoService'
-import { buscarUltimaCarga } from '../services/exercicioService'
+import {
+  listarExerciciosDoTreino,
+  finalizarTreino,
+  buscarTreino,
+  renomearTreino,
+} from '../services/treinoService'
+import { buscarHistoricoSeries } from '../services/exercicioService'
 import { CardExercicio } from '../components/treino/CardExercicio'
 
 export function TreinoAndamento() {
   const { treinoId } = useParams()
   const navigate = useNavigate()
 
+  const [treino, setTreino] = useState(null)
   const [exerciciosDoTreino, setExerciciosDoTreino] = useState([])
-  const [ultimasCargas, setUltimasCargas] = useState({})
+  const [historicos, setHistoricos] = useState({})
   const [carregando, setCarregando] = useState(true)
   const [finalizando, setFinalizando] = useState(false)
+  const [editandoNome, setEditandoNome] = useState(false)
+  const [nomeEmEdicao, setNomeEmEdicao] = useState('')
+  const [salvandoNome, setSalvandoNome] = useState(false)
 
   const carregarTreino = useCallback(async () => {
-    const exercicios = await listarExerciciosDoTreino(treinoId)
+    const [dadosTreino, exercicios] = await Promise.all([
+      buscarTreino(treinoId),
+      listarExerciciosDoTreino(treinoId),
+    ])
+    setTreino(dadosTreino)
     setExerciciosDoTreino(exercicios)
 
-    // Para cada exercício sem série ainda, busca a última carga usada
-    // (em treinos anteriores) para pré-preencher o formulário.
-    const cargas = {}
+    // Busca o histórico de séries (por número) de TODOS os exercícios do
+    // treino — não só os vazios — porque a coluna "Anterior" deve continuar
+    // visível como referência mesmo depois que você já registrou alguma série.
+    const historicosPorExercicio = {}
     await Promise.all(
-      exercicios
-        .filter((item) => item.series.length === 0)
-        .map(async (item) => {
-          cargas[item.id] = await buscarUltimaCarga(item.exercicios.id)
-        })
+      exercicios.map(async (item) => {
+        historicosPorExercicio[item.id] = await buscarHistoricoSeries(item.exercicios.id)
+      })
     )
-    setUltimasCargas(cargas)
+    setHistoricos(historicosPorExercicio)
     setCarregando(false)
   }, [treinoId])
 
@@ -87,6 +99,25 @@ export function TreinoAndamento() {
     setExerciciosDoTreino((atual) => atual.filter((item) => item.id !== treinoExercicioId))
   }
 
+  function handleAbrirEdicaoNome() {
+    setNomeEmEdicao(treino.nome || '')
+    setEditandoNome(true)
+  }
+
+  async function handleSalvarNome() {
+    setSalvandoNome(true)
+    try {
+      const nomeFinal = nomeEmEdicao.trim() || null
+      const treinoAtualizado = await renomearTreino(treinoId, nomeFinal)
+      setTreino(treinoAtualizado)
+      setEditandoNome(false)
+    } catch {
+      alert('Não foi possível salvar o nome. Tente novamente.')
+    } finally {
+      setSalvandoNome(false)
+    }
+  }
+
   async function handleFinalizar() {
     setFinalizando(true)
     try {
@@ -105,10 +136,42 @@ export function TreinoAndamento() {
     <div className="min-h-screen px-4 py-6 pb-28">
       <div className="max-w-md mx-auto">
         <div className="mb-6">
-          <p className="text-texto-secundario text-sm">Treino em andamento</p>
-          <h1 className="font-display text-2xl font-semibold">
-            {totalSeries} {totalSeries === 1 ? 'série' : 'séries'} registradas
-          </h1>
+          {editandoNome ? (
+            <div className="flex gap-2 items-center">
+              <input
+                type="text"
+                value={nomeEmEdicao}
+                onChange={(e) => setNomeEmEdicao(e.target.value)}
+                placeholder="Ex: Treino A, Peito e Tríceps..."
+                autoFocus
+                className="flex-1 rounded-lg bg-superficie border border-borda px-3 py-2
+                           font-display text-lg focus:outline-none focus:border-acento"
+              />
+              <button
+                onClick={handleSalvarNome}
+                disabled={salvandoNome}
+                className="text-acento text-sm font-semibold px-2 disabled:opacity-40"
+              >
+                Salvar
+              </button>
+              <button
+                onClick={() => setEditandoNome(false)}
+                className="text-texto-secundario text-sm px-1"
+              >
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button onClick={handleAbrirEdicaoNome} className="text-left">
+              <p className="text-texto-secundario text-sm">
+                {treino?.nome ? 'Treino em andamento' : 'Toque para nomear este treino'}
+              </p>
+              <h1 className="font-display text-2xl font-semibold">
+                {treino?.nome ||
+                  `${totalSeries} ${totalSeries === 1 ? 'série' : 'séries'} registradas`}
+              </h1>
+            </button>
+          )}
         </div>
 
         {carregando ? (
@@ -120,7 +183,7 @@ export function TreinoAndamento() {
                 key={item.id}
                 treinoId={treinoId}
                 treinoExercicio={item}
-                ultimaCarga={ultimasCargas[item.id]}
+                historico={historicos[item.id] || []}
                 onSerieAdicionada={handleSerieAdicionada}
                 onSerieSubstituida={handleSerieSubstituida}
                 onSerieRemovidaLocalmente={handleSerieRemovidaLocalmente}

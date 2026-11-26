@@ -36,16 +36,47 @@ export async function buscarUltimoTreinoFinalizado() {
 }
 
 /**
+ * Busca os dados de um treino específico (usado para exibir nome/data
+ * no cabeçalho da tela de treino em andamento e no detalhe do histórico).
+ */
+export async function buscarTreino(treinoId) {
+  const { data, error } = await supabase
+    .from('treinos')
+    .select('*')
+    .eq('id', treinoId)
+    .single()
+
+  if (error) throw error
+  return data
+}
+
+/**
+ * Define/atualiza o nome de um treino (ex: "Treino A", "Peito e Tríceps").
+ * Nome é opcional — treinos sem nome continuam identificados pela data.
+ */
+export async function renomearTreino(treinoId, nome) {
+  const { data, error } = await supabase
+    .from('treinos')
+    .update({ nome })
+    .eq('id', treinoId)
+    .select()
+    .single()
+
+  if (error) throw error
+  return data
+}
+
+/**
  * Cria um novo treino (sessão) para o usuário logado.
  * O usuario_id é preenchido automaticamente pelo Supabase via RLS,
  * mas aqui precisamos informar explicitamente para o insert funcionar.
  */
-export async function criarTreino() {
+export async function criarTreino(nome = null) {
   const { data: { user } } = await supabase.auth.getUser()
 
   const { data, error } = await supabase
     .from('treinos')
-    .insert({ usuario_id: user.id, finalizado: false })
+    .insert({ usuario_id: user.id, finalizado: false, nome })
     .select()
     .single()
 
@@ -140,9 +171,14 @@ export async function removerExercicioDoTreino(treinoExercicioId) {
  * de não precisar redigitar o peso do zero.
  */
 export async function duplicarTreino(treinoOrigemId) {
-  const exerciciosOrigem = await listarExerciciosDoTreino(treinoOrigemId)
+  const [treinoOrigem, exerciciosOrigem] = await Promise.all([
+    buscarTreino(treinoOrigemId),
+    listarExerciciosDoTreino(treinoOrigemId),
+  ])
 
-  const novoTreino = await criarTreino()
+  // Copia o nome do treino de origem — assim, ao repetir um "Treino A",
+  // o novo treino já nasce chamado "Treino A" também.
+  const novoTreino = await criarTreino(treinoOrigem.nome)
 
   // Adiciona os exercícios em sequência, preservando a ordem original.
   // Feito um por um (não em paralelo) para garantir que a ordem final

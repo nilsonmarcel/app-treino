@@ -1,42 +1,59 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { adicionarSerie } from '../../services/serieService'
 import { removerExercicioDoTreino } from '../../services/treinoService'
 import { LinhaSerie } from './LinhaSerie'
 
 /**
- * Mostra um exercício do treino, suas séries já registradas, e um
- * formulário rápido para adicionar a próxima série. Os campos vêm
- * pré-preenchidos com a última carga usada (peso/reps), reduzindo
- * o número de toques necessários — nosso principal diferencial de UX.
+ * Mostra um exercício do treino como uma tabela de séries:
+ * Série | Anterior | Peso (kg) | Reps
+ *
+ * A coluna "Anterior" mostra o peso x reps daquela MESMA série (1ª, 2ª,
+ * 3ª...) na última vez que esse exercício foi feito — não um valor único
+ * repetido, já que treinos piramidais/degrau têm cargas diferentes por
+ * série. Isso é o que permite o usuário se basear na série anterior.
  */
 export function CardExercicio({
   treinoId,
   treinoExercicio,
-  ultimaCarga,
+  historico,
   onSerieAdicionada,
   onSerieSubstituida,
   onSerieRemovidaLocalmente,
   onSerieAtualizadaLocalmente,
   onExercicioRemovido,
 }) {
-  const [peso, setPeso] = useState(ultimaCarga?.peso ?? '')
-  const [repeticoes, setRepeticoes] = useState(ultimaCarga?.repeticoes ?? '')
+  const series = treinoExercicio.series
+  const proximoNumero = series.length + 1
+
+  // Referência histórica para a PRÓXIMA série específica (ex: a 3ª série
+  // de hoje se compara com a 3ª série da última vez, não com a última
+  // série registrada de qualquer número).
+  const historicoProximaSerie =
+    historico.find((h) => h.numero_serie === proximoNumero) ||
+    historico[historico.length - 1] ||
+    null
+
+  const [peso, setPeso] = useState(historicoProximaSerie?.peso ?? '')
+  const [repeticoes, setRepeticoes] = useState(historicoProximaSerie?.repeticoes ?? '')
   const [salvando, setSalvando] = useState(false)
   const [removendo, setRemovendo] = useState(false)
   const [expandidoPeloUsuario, setExpandidoPeloUsuario] = useState(
-    // Se o exercício já chegou com séries (ex: ao reabrir um treino em
-    // andamento), começa recolhido. Se está vazio (acabou de ser
-    // adicionado nesta sessão), começa expandido — o usuário está no
-    // meio do fluxo de registro e não deve ver o card fechar sozinho.
     () => treinoExercicio.series.length === 0
   )
   const navigate = useNavigate()
 
-  const series = treinoExercicio.series
+  // Sempre que o número da próxima série mudar (ex: depois de adicionar
+  // uma), atualiza o valor sugerido nos campos com base no histórico
+  // daquele número específico de série.
+  useEffect(() => {
+    setPeso(historicoProximaSerie?.peso ?? '')
+    setRepeticoes(historicoProximaSerie?.repeticoes ?? '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proximoNumero])
 
   // Exercício sem série ainda não pode ser recolhido — não faria sentido
-  // esconder o formulário de registro do único exercício "em aberto".
+  // esconder a tabela do único exercício "em aberto".
   const expandido = series.length === 0 ? true : expandidoPeloUsuario
 
   const pesoMaximo = series.length > 0 ? Math.max(...series.map((s) => s.peso)) : null
@@ -46,7 +63,7 @@ export function CardExercicio({
 
     // UI otimista: mostra a série na tela IMEDIATAMENTE, sem esperar o
     // servidor confirmar. Isso elimina a demora percebida pelo usuário.
-    const numeroSerie = series.length + 1
+    const numeroSerie = proximoNumero
     const serieOtimista = {
       id: `temp-${Date.now()}`,
       peso: Number(peso),
@@ -108,6 +125,10 @@ export function CardExercicio({
     navigate(`/treino/${treinoId}/exercicios?trocar=${treinoExercicio.id}`)
   }
 
+  const textoAnteriorProxima = historicoProximaSerie
+    ? `${historicoProximaSerie.peso}x${historicoProximaSerie.repeticoes}`
+    : '—'
+
   return (
     <div className="bg-superficie border border-borda rounded-xl p-4">
       <div className="flex items-start justify-between mb-3">
@@ -159,58 +180,63 @@ export function CardExercicio({
       </div>
 
       {expandido && (
-        <>
-          {series.length > 0 && (
-            <div className="flex flex-col gap-2 mb-4">
-              {series.map((serie) => (
-                <LinhaSerie
-                  key={serie.id}
-                  serie={serie}
-                  onSerieAtualizada={handleSerieAtualizada}
-                  onSerieRemovida={handleSerieRemovida}
-                />
-              ))}
-            </div>
-          )}
-
-          <div className="flex gap-2 items-end">
-            <div className="flex-1">
-              <label className="text-xs text-texto-secundario mb-1 block">Peso (kg)</label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.5"
-                min="0"
-                value={peso}
-                onChange={(e) => setPeso(e.target.value)}
-                className="w-full rounded-lg bg-fundo border border-borda px-3 py-3
-                           text-center font-display text-xl font-semibold
-                           focus:outline-none focus:border-acento"
-              />
-            </div>
-            <div className="flex-1">
-              <label className="text-xs text-texto-secundario mb-1 block">Reps</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min="0"
-                value={repeticoes}
-                onChange={(e) => setRepeticoes(e.target.value)}
-                className="w-full rounded-lg bg-fundo border border-borda px-3 py-3
-                           text-center font-display text-xl font-semibold
-                           focus:outline-none focus:border-acento"
-              />
-            </div>
-            <button
-              onClick={handleAdicionarSerie}
-              disabled={salvando || !peso || !repeticoes}
-              className="rounded-lg bg-acento hover:bg-acento-hover disabled:opacity-40
-                         text-white font-semibold px-4 py-3 h-[52px] shrink-0"
-            >
-              + Série
-            </button>
+        <div
+          className="grid items-center gap-x-2 gap-y-2"
+          style={{ gridTemplateColumns: '28px 56px 1fr 1fr 24px' }}
+        >
+          {/* Cabeçalho da tabela */}
+          <div className="text-texto-secundario text-[11px] font-medium text-center">Série</div>
+          <div className="text-texto-secundario text-[11px] font-medium text-center">
+            Anterior
           </div>
-        </>
+          <div className="text-texto-secundario text-[11px] font-medium text-center">
+            Peso (kg)
+          </div>
+          <div className="text-texto-secundario text-[11px] font-medium text-center">Reps</div>
+          <div />
+
+          {/* Séries já registradas */}
+          {series.map((serie) => (
+            <LinhaSerie
+              key={serie.id}
+              serie={serie}
+              anterior={historico.find((h) => h.numero_serie === serie.numero_serie)}
+              onSerieAtualizada={handleSerieAtualizada}
+              onSerieRemovida={handleSerieRemovida}
+            />
+          ))}
+
+          {/* Linha da próxima série, sempre editável */}
+          <div className="text-texto-secundario text-sm text-center">{proximoNumero}</div>
+          <div className="text-texto-secundario text-xs text-center">{textoAnteriorProxima}</div>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.5"
+            min="0"
+            value={peso}
+            onChange={(e) => setPeso(e.target.value)}
+            className="w-full rounded-md bg-fundo border border-borda px-1 py-1.5
+                       text-center font-display text-base focus:outline-none focus:border-acento"
+          />
+          <input
+            type="number"
+            inputMode="numeric"
+            min="0"
+            value={repeticoes}
+            onChange={(e) => setRepeticoes(e.target.value)}
+            className="w-full rounded-md bg-fundo border border-borda px-1 py-1.5
+                       text-center font-display text-base focus:outline-none focus:border-acento"
+          />
+          <button
+            onClick={handleAdicionarSerie}
+            disabled={salvando || !peso || !repeticoes}
+            aria-label="Adicionar série"
+            className="text-acento text-center text-xl leading-none disabled:opacity-40"
+          >
+            +
+          </button>
+        </div>
       )}
     </div>
   )

@@ -66,9 +66,10 @@ export function DetalheTreino() {
           <>
             <div className="mb-6">
               <h1 className="font-display text-2xl font-semibold">
-                {formatarDataHora(treino.data)}
+                {treino.nome || formatarDataHora(treino.data)}
               </h1>
               <p className="text-texto-secundario text-sm mt-1">
+                {treino.nome && `${formatarDataHora(treino.data)} · `}
                 {exercicios.length} {exercicios.length === 1 ? 'exercício' : 'exercícios'} · {totalSeries} {totalSeries === 1 ? 'série' : 'séries'}
               </p>
             </div>

@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { atualizarSerie, removerSerie } from '../../services/serieService'
 
 /**
- * Uma linha de série já registrada. Por padrão mostra peso x reps;
- * ao tocar, vira um formulário inline editável. Também permite remover.
+ * Uma linha da "tabela de séries" de um exercício. Renderiza como células
+ * de grid soltas (sem wrapper próprio) para se alinhar com o cabeçalho
+ * (Série | Anterior | Peso | Reps) definido no componente pai.
  */
-export function LinhaSerie({ serie, onSerieAtualizada, onSerieRemovida }) {
+export function LinhaSerie({ serie, anterior, onSerieAtualizada, onSerieRemovida }) {
   const [editando, setEditando] = useState(false)
   const [peso, setPeso] = useState(serie.peso)
   const [repeticoes, setRepeticoes] = useState(serie.repeticoes)
@@ -14,6 +15,8 @@ export function LinhaSerie({ serie, onSerieAtualizada, onSerieRemovida }) {
   // Enquanto uma série ainda não foi confirmada pelo servidor (id temporário
   // da UI otimista), não faz sentido permitir editar/remover ainda.
   const éTemporaria = typeof serie.id === 'string' && serie.id.startsWith('temp-')
+
+  const textoAnterior = anterior ? `${anterior.peso}x${anterior.repeticoes}` : '—'
 
   async function handleSalvar() {
     if (!peso || !repeticoes) return
@@ -39,70 +42,71 @@ export function LinhaSerie({ serie, onSerieAtualizada, onSerieRemovida }) {
     }
   }
 
-  if (editando) {
-    return (
-      <div className="flex items-center gap-2 bg-fundo rounded-lg px-3 py-2">
-        <span className="text-texto-secundario text-sm shrink-0 w-14">
-          Série {serie.numero_serie}
-        </span>
-        <input
-          type="number"
-          inputMode="decimal"
-          step="0.5"
-          min="0"
-          value={peso}
-          onChange={(e) => setPeso(e.target.value)}
-          className="w-16 rounded-md bg-superficie border border-borda px-2 py-1.5
-                     text-center font-display text-base focus:outline-none focus:border-acento"
-          autoFocus
-        />
-        <span className="text-texto-secundario text-sm">kg x</span>
-        <input
-          type="number"
-          inputMode="numeric"
-          min="0"
-          value={repeticoes}
-          onChange={(e) => setRepeticoes(e.target.value)}
-          className="w-14 rounded-md bg-superficie border border-borda px-2 py-1.5
-                     text-center font-display text-base focus:outline-none focus:border-acento"
-        />
-        <button
-          onClick={handleSalvar}
-          disabled={salvando}
-          className="ml-auto text-acento text-sm font-semibold px-2 py-1.5 disabled:opacity-40"
-        >
-          Salvar
-        </button>
-        <button
-          onClick={() => setEditando(false)}
-          className="text-texto-secundario text-sm px-1"
-        >
-          Cancelar
-        </button>
-      </div>
-    )
-  }
-
   return (
-    <div className="flex items-center justify-between bg-fundo rounded-lg px-3 py-2 text-sm">
-      <button
-        onClick={() => !éTemporaria && setEditando(true)}
-        className="flex items-center justify-between flex-1 text-left"
-      >
-        <span className="text-texto-secundario">Série {serie.numero_serie}</span>
-        <span className="font-display font-semibold text-base mr-3">
-          {serie.peso}kg <span className="text-texto-secundario font-sans font-normal">x</span> {serie.repeticoes}
-        </span>
-      </button>
-      {!éTemporaria && (
-        <button
-          onClick={handleRemover}
-          aria-label="Remover série"
-          className="text-texto-secundario hover:text-acento px-1 text-base leading-none"
-        >
-          ✕
-        </button>
+    <>
+      <div className="text-texto-secundario text-sm text-center">{serie.numero_serie}</div>
+      <div className="text-texto-secundario text-xs text-center">{textoAnterior}</div>
+
+      {editando ? (
+        <>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.5"
+            min="0"
+            value={peso}
+            onChange={(e) => setPeso(e.target.value)}
+            autoFocus
+            className="w-full rounded-md bg-fundo border border-acento px-1 py-1.5
+                       text-center font-display text-base focus:outline-none"
+          />
+          <input
+            type="number"
+            inputMode="numeric"
+            min="0"
+            value={repeticoes}
+            onChange={(e) => setRepeticoes(e.target.value)}
+            className="w-full rounded-md bg-fundo border border-acento px-1 py-1.5
+                       text-center font-display text-base focus:outline-none"
+          />
+          <button
+            onClick={handleSalvar}
+            disabled={salvando}
+            aria-label="Salvar série"
+            className="text-acento text-center text-lg leading-none disabled:opacity-40"
+          >
+            ✓
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            onClick={() => !éTemporaria && setEditando(true)}
+            className="font-display font-semibold text-base text-center py-1.5 rounded-md
+                       hover:bg-fundo transition-colors"
+          >
+            {serie.peso}
+          </button>
+          <button
+            onClick={() => !éTemporaria && setEditando(true)}
+            className="font-display font-semibold text-base text-center py-1.5 rounded-md
+                       hover:bg-fundo transition-colors"
+          >
+            {serie.repeticoes}
+          </button>
+          {éTemporaria ? (
+            <div />
+          ) : (
+            <button
+              onClick={handleRemover}
+              aria-label="Remover série"
+              className="text-texto-secundario hover:text-acento text-center leading-none"
+            >
+              ✕
+            </button>
+          )}
+        </>
       )}
-    </div>
+    </>
   )
 }

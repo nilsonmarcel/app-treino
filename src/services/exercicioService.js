@@ -47,36 +47,41 @@ export async function criarExercicio(nome, grupoMuscularId) {
 }
 
 /**
- * Busca a última série registrada pelo usuário para um exercício específico,
- * em qualquer treino anterior. Usada para pré-preencher peso/repetições
- * (reduz fricção no registro, um dos nossos diferenciais de produto).
+ * Busca TODAS as séries registradas na última vez que esse exercício foi
+ * feito, mantendo o número de cada série (1ª, 2ª, 3ª...). Isso permite
+ * comparar "série a série" — essencial em treinos piramidais/degrau, onde
+ * a 1ª série tem peso/reps diferentes da 3ª, por exemplo.
  *
- * Feito em duas consultas simples (em vez de um join complexo) para manter
- * o código fácil de ler e depurar — otimização prematura aqui não vale a pena.
+ * Retorna algo como:
+ *   [{ numero_serie: 1, peso: 8, repeticoes: 12 },
+ *    { numero_serie: 2, peso: 8, repeticoes: 12 },
+ *    { numero_serie: 3, peso: 8, repeticoes: 15 }]
+ * ou [] se o usuário nunca fez esse exercício antes.
  */
-export async function buscarUltimaCarga(exercicioId) {
-  // 1. Encontra o "treino_exercicio" mais recente desse exercício,
-  //    ordenando pela data do treino ao qual ele pertence.
+export async function buscarHistoricoSeries(exercicioId) {
+  // 1. Encontra o "treino_exercicio" mais recente desse exercício QUE JÁ TEM
+  //    pelo menos uma série registrada (series!inner força essa exigência).
+  //    Sem isso, um treino_exercicio recém-criado (ex: por "duplicar treino",
+  //    ainda sem séries) apareceria como "o mais recente" e a busca falharia
+  //    silenciosamente, sempre retornando vazio.
   const { data: treinoExercicio, error: erro1 } = await supabase
     .from('treino_exercicios')
-    .select('id, treinos!inner(data)')
+    .select('id, treinos!inner(data), series!inner(id)')
     .eq('exercicio_id', exercicioId)
     .order('data', { referencedTable: 'treinos', ascending: false })
     .limit(1)
     .maybeSingle()
 
   if (erro1) throw erro1
-  if (!treinoExercicio) return null
+  if (!treinoExercicio) return []
 
-  // 2. Busca a última série registrada dentro desse treino_exercicio.
-  const { data: serie, error: erro2 } = await supabase
+  // 2. Busca TODAS as séries desse treino_exercicio, em ordem.
+  const { data: series, error: erro2 } = await supabase
     .from('series')
-    .select('peso, repeticoes')
+    .select('numero_serie, peso, repeticoes')
     .eq('treino_exercicio_id', treinoExercicio.id)
-    .order('numero_serie', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+    .order('numero_serie', { ascending: true })
 
   if (erro2) throw erro2
-  return serie
+  return series
 }
