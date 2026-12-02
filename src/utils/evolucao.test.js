@@ -141,3 +141,40 @@ describe('resumirExerciciosFeitos', () => {
     ])
   })
 })
+
+describe('agruparSessoes com drop-set', () => {
+  const serie = (id, n, d, peso) => ({ id, numero_serie: n, drop_ordem: d, peso, repeticoes: 8 })
+
+  it('renumera só principais e drops herdam o número da série-pai', () => {
+    // série 2 foi removida: sobram 1 e 3, com drops na 3
+    const linhas = [
+      {
+        ordem: 1,
+        treinos: treinoA,
+        series: [serie('x', 3, 1, 15), serie('y', 1, 0, 20), serie('z', 3, 0, 22), serie('w', 3, 2, 10)],
+      },
+    ]
+    const [sessao] = agruparSessoes(linhas)
+    expect(sessao.series.map((x) => [x.id, x.numero_serie, x.drop_ordem])).toEqual([
+      ['y', 1, 0],
+      ['z', 2, 0],
+      ['x', 2, 1],
+      ['w', 2, 2],
+    ])
+    expect(sessao.pesoMaximo).toBe(22)
+  })
+
+  it('séries antigas sem drop_ordem continuam iguais', () => {
+    const linhas = [
+      { ordem: 1, treinos: treinoA, series: [{ id: 'a', numero_serie: 1, peso: 20, repeticoes: 10 }] },
+    ]
+    expect(agruparSessoes(linhas)[0].series[0]).toMatchObject({ numero_serie: 1, drop_ordem: 0 })
+  })
+
+  it('drop órfão não quebra: vira uma linha com número próprio', () => {
+    const linhas = [
+      { ordem: 1, treinos: treinoA, series: [serie('p', 1, 0, 20), serie('o', 2, 1, 15)] },
+    ]
+    expect(agruparSessoes(linhas)[0].series.map((x) => x.numero_serie)).toEqual([1, 2])
+  })
+})

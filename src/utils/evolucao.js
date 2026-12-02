@@ -1,3 +1,5 @@
+import { dropOrdemDe } from './series'
+
 /**
  * Funções puras para o histórico/evolução de um exercício. Ficam separadas
  * dos serviços (Supabase) para poderem ser testadas sem banco.
@@ -42,13 +44,28 @@ export function agruparSessoes(linhas) {
 
   return [...porTreino.values()]
     .map((sessao) => {
-      // Ordena pela posição do exercício no treino e depois pelo nº da série,
-      // e renumera 1..n: cada entrada do treino numera as próprias séries a
-      // partir de 1 (e remover uma série deixa buraco), então o número salvo
-      // não serve para exibição quando o exercício aparece duas vezes.
+      // Ordena pela posição do exercício no treino, pelo nº da série e pela
+      // etapa de drop, e renumera as séries principais 1..n: cada entrada do
+      // treino numera as próprias séries a partir de 1 (e remover uma série
+      // deixa buraco), então o número salvo não serve para exibição quando o
+      // exercício aparece duas vezes. Drops herdam o número da série-pai.
+      let numero = 0
+      let chaveAnterior = null
       const series = [...sessao.series]
-        .sort((a, b) => a.ordem - b.ordem || a.numero_serie - b.numero_serie)
-        .map(({ ordem: _ordem, ...serie }, i) => ({ ...serie, numero_serie: i + 1 }))
+        .sort(
+          (a, b) =>
+            a.ordem - b.ordem ||
+            a.numero_serie - b.numero_serie ||
+            dropOrdemDe(a) - dropOrdemDe(b)
+        )
+        .map(({ ordem, ...serie }) => {
+          const chave = `${ordem}:${serie.numero_serie}`
+          if (chave !== chaveAnterior) {
+            numero += 1
+            chaveAnterior = chave
+          }
+          return { ...serie, numero_serie: numero, drop_ordem: dropOrdemDe(serie) }
+        })
       return { ...sessao, series, pesoMaximo: Math.max(...series.map((s) => s.peso)) }
     })
     .sort(porDataDesc)
