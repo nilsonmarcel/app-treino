@@ -8,6 +8,7 @@ import {
 import { supabase } from '../services/supabaseClient'
 import { formatarDataHora } from '../utils/formatarData'
 import { dropOrdemDe, renumerarSeries, seriesPrincipais } from '../utils/series'
+import { montarBlocos } from '../utils/exerciciosDoTreino'
 import { Button } from '../components/ui/Button'
 
 export function DetalheTreino() {
@@ -80,46 +81,21 @@ export function DetalheTreino() {
             </div>
 
             <div className="flex flex-col gap-4">
-              {exercicios.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-superficie border border-borda rounded-xl p-4"
-                >
-                  <button
-                    onClick={() => navigate(`/exercicio/${item.exercicios.id}`)}
-                    className="flex items-center justify-between w-full text-left mb-3 group"
+              {montarBlocos(exercicios).map((bloco) =>
+                bloco.tipo === 'unico' ? (
+                  renderExercicio(bloco.itens[0])
+                ) : (
+                  <div
+                    key={bloco.grupoId}
+                    className="rounded-2xl border border-acento/60 p-1.5 flex flex-col gap-1.5"
                   >
-                    <h3 className="font-display text-lg font-semibold tracking-wide group-hover:text-acento transition-colors">
-                      {item.exercicios.nome}
-                    </h3>
-                    <span className="text-texto-secundario text-xs shrink-0 ml-2">Evolução →</span>
-                  </button>
-                  <div className="flex flex-col gap-2">
-                    {/* Renumera 1..n: o número salvo tem buracos quando uma
-                        série foi removida. Drops seguem a série-pai. */}
-                    {renumerarSeries(item.series).map((serie) => {
-                      const éDrop = dropOrdemDe(serie) > 0
-                      return (
-                        <div
-                          key={serie.id}
-                          className={`flex items-center justify-between rounded-lg px-3 text-sm ${
-                            éDrop ? 'ml-6 py-1.5 border border-borda' : 'bg-fundo py-2'
-                          }`}
-                        >
-                          <span className="text-texto-secundario">
-                            {éDrop ? '↳ Drop' : `Série ${serie.numero_serie}`}
-                          </span>
-                          <span
-                            className={`font-display text-base ${éDrop ? 'font-medium' : 'font-semibold'}`}
-                          >
-                            {serie.peso}kg <span className="text-texto-secundario font-sans font-normal">x</span> {serie.repeticoes}
-                          </span>
-                        </div>
-                      )
-                    })}
+                    <span className="px-2 pt-1 font-display text-xs font-semibold tracking-widest uppercase text-acento">
+                      Bi-set
+                    </span>
+                    {bloco.itens.map(renderExercicio)}
                   </div>
-                </div>
-              ))}
+                )
+              )}
             </div>
 
             <div className="mt-6">
@@ -132,4 +108,47 @@ export function DetalheTreino() {
       </div>
     </div>
   )
+
+  function renderExercicio(item) {
+    return (
+      <div
+        key={item.id}
+        className="bg-superficie border border-borda rounded-xl p-4"
+      >
+        <button
+          onClick={() => navigate(`/exercicio/${item.exercicios.id}`)}
+          className="flex items-center justify-between w-full text-left mb-3 group"
+        >
+          <h3 className="font-display text-lg font-semibold tracking-wide group-hover:text-acento transition-colors">
+            {item.exercicios.nome}
+          </h3>
+          <span className="text-texto-secundario text-xs shrink-0 ml-2">Evolução →</span>
+        </button>
+        <div className="flex flex-col gap-2">
+          {/* Renumera 1..n: o número salvo tem buracos quando uma
+              série foi removida. Drops seguem a série-pai. */}
+          {renumerarSeries(item.series).map((serie) => {
+            const éDrop = dropOrdemDe(serie) > 0
+            return (
+              <div
+                key={serie.id}
+                className={`flex items-center justify-between rounded-lg px-3 text-sm ${
+                  éDrop ? 'ml-6 py-1.5 border border-borda' : 'bg-fundo py-2'
+                }`}
+              >
+                <span className="text-texto-secundario">
+                  {éDrop ? '↳ Drop' : `Série ${serie.numero_serie}`}
+                </span>
+                <span
+                  className={`font-display text-base ${éDrop ? 'font-medium' : 'font-semibold'}`}
+                >
+                  {serie.peso}kg <span className="text-texto-secundario font-sans font-normal">x</span> {serie.repeticoes}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
 }

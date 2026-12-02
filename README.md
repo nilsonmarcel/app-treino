@@ -68,5 +68,6 @@ Usamos commits semânticos:
 - [x] Histórico e evolução por exercício (gráfico de carga máxima)
 - [x] Timer de descanso entre séries (por exercício, com vibração e bipe)
 - [x] Drop-set (etapas de drop dentro da série)
+- [x] Bi-set (par de exercícios alternados, descanso depois do par)
 
 🎉 **MVP + v1.1 (Treino Editável) completos!**
