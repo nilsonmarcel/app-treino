@@ -1,9 +1,10 @@
 import { supabase } from './supabaseClient'
 
 /**
- * Adiciona uma nova série a um exercício dentro de um treino.
+ * Adiciona uma nova série a um exercício dentro de um treino. Uma etapa de
+ * drop usa o mesmo `numeroSerie` da série principal e `dropOrdem` 1, 2...
  */
-export async function adicionarSerie(treinoExercicioId, peso, repeticoes, numeroSerie) {
+export async function adicionarSerie(treinoExercicioId, peso, repeticoes, numeroSerie, dropOrdem = 0) {
   const { data, error } = await supabase
     .from('series')
     .insert({
@@ -11,6 +12,7 @@ export async function adicionarSerie(treinoExercicioId, peso, repeticoes, numero
       peso,
       repeticoes,
       numero_serie: numeroSerie,
+      drop_ordem: dropOrdem,
     })
     .select()
     .single()
@@ -40,5 +42,18 @@ export async function atualizarSerie(serieId, peso, repeticoes) {
  */
 export async function removerSerie(serieId) {
   const { error } = await supabase.from('series').delete().eq('id', serieId)
+  if (error) throw error
+}
+
+/**
+ * Remove uma série principal junto com as etapas de drop dela (todas têm o
+ * mesmo número de série dentro do mesmo exercício do treino).
+ */
+export async function removerSerieComDrops(treinoExercicioId, numeroSerie) {
+  const { error } = await supabase
+    .from('series')
+    .delete()
+    .eq('treino_exercicio_id', treinoExercicioId)
+    .eq('numero_serie', numeroSerie)
   if (error) throw error
 }

@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { ordenarSeries } from '../utils/series'
 
 /**
  * Busca um treino não finalizado do usuário, se existir.
@@ -198,15 +199,16 @@ export async function duplicarTreino(treinoOrigemId) {
 export async function listarExerciciosDoTreino(treinoId) {
   const { data, error } = await supabase
     .from('treino_exercicios')
-    .select('id, ordem, exercicios(id, nome), series(id, peso, repeticoes, numero_serie)')
+    .select('id, ordem, exercicios(id, nome), series(id, peso, repeticoes, numero_serie, drop_ordem)')
     .eq('treino_id', treinoId)
     .order('ordem', { ascending: true })
 
   if (error) throw error
 
-  // Ordena as séries de cada exercício pelo número da série
+  // Ordena as séries de cada exercício pelo número da série (drops logo
+  // depois da série principal deles)
   return data.map((item) => ({
     ...item,
-    series: [...item.series].sort((a, b) => a.numero_serie - b.numero_serie),
+    series: ordenarSeries(item.series),
   }))
 }

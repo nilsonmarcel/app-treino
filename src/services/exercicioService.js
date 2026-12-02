@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import { agruparSessoes, resumirExerciciosFeitos, buscarTodasAsPaginas } from '../utils/evolucao'
+import { ordenarSeries } from '../utils/series'
 
 /**
  * Lista todos os grupos musculares (catálogo fixo do app).
@@ -54,9 +55,9 @@ export async function criarExercicio(nome, grupoMuscularId) {
  * a 1ª série tem peso/reps diferentes da 3ª, por exemplo.
  *
  * Retorna algo como:
- *   [{ numero_serie: 1, peso: 8, repeticoes: 12 },
- *    { numero_serie: 2, peso: 8, repeticoes: 12 },
- *    { numero_serie: 3, peso: 8, repeticoes: 15 }]
+ *   [{ numero_serie: 1, drop_ordem: 0, peso: 8, repeticoes: 12 },
+ *    { numero_serie: 2, drop_ordem: 0, peso: 8, repeticoes: 12 },
+ *    { numero_serie: 2, drop_ordem: 1, peso: 6, repeticoes: 10 }]   ← drop da 2ª
  * ou [] se o usuário nunca fez esse exercício antes.
  */
 export async function buscarHistoricoSeries(exercicioId) {
@@ -79,12 +80,13 @@ export async function buscarHistoricoSeries(exercicioId) {
   // 2. Busca TODAS as séries desse treino_exercicio, em ordem.
   const { data: series, error: erro2 } = await supabase
     .from('series')
-    .select('numero_serie, peso, repeticoes')
+    .select('numero_serie, drop_ordem, peso, repeticoes')
     .eq('treino_exercicio_id', treinoExercicio.id)
     .order('numero_serie', { ascending: true })
+    .order('drop_ordem', { ascending: true })
 
   if (erro2) throw erro2
-  return series
+  return ordenarSeries(series)
 }
 
 /**
@@ -111,7 +113,7 @@ export async function buscarHistoricoCompleto(exercicioId) {
     const { data, error } = await supabase
       .from('treino_exercicios')
       .select(
-        'id, ordem, treinos!inner(id, data, nome, finalizado), series!inner(id, numero_serie, peso, repeticoes)'
+        'id, ordem, treinos!inner(id, data, nome, finalizado), series!inner(id, numero_serie, drop_ordem, peso, repeticoes)'
       )
       .eq('exercicio_id', exercicioId)
       .eq('treinos.finalizado', true)
