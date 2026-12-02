@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import { ordenarSeries } from '../utils/series'
+import { ordemDeExibicao, planoDeCopia } from '../utils/exerciciosDoTreino'
 
 /**
  * Busca um treino não finalizado do usuário, se existir.
@@ -119,16 +120,29 @@ export async function listarTreinos() {
 
 /**
  * Adiciona um exercício a um treino (cria a "ponte" treino_exercicios).
+ * `grupoId` liga o exercício a outro em bi-set (null = exercício normal).
  */
-export async function adicionarExercicioAoTreino(treinoId, exercicioId, ordem) {
+export async function adicionarExercicioAoTreino(treinoId, exercicioId, ordem, grupoId = null) {
   const { data, error } = await supabase
     .from('treino_exercicios')
-    .insert({ treino_id: treinoId, exercicio_id: exercicioId, ordem })
+    .insert({ treino_id: treinoId, exercicio_id: exercicioId, ordem, grupo_id: grupoId })
     .select()
     .single()
 
   if (error) throw error
   return data
+}
+
+/**
+ * Monta (mesmo `grupoId` nos dois) ou desfaz (`null`) um bi-set.
+ */
+export async function definirGrupo(treinoExercicioIds, grupoId) {
+  const { error } = await supabase
+    .from('treino_exercicios')
+    .update({ grupo_id: grupoId })
+    .in('id', treinoExercicioIds)
+
+  if (error) throw error
 }
 
 /**
@@ -166,7 +180,9 @@ export async function removerExercicioDoTreino(treinoExercicioId) {
 
 /**
  * Cria um novo treino copiando a LISTA DE EXERCÍCIOS de um treino anterior,
- * na mesma ordem. As séries (peso/reps) NÃO são copiadas de propósito —
+ * na mesma ordem, com os bi-sets já montados. A `ordem` é renumerada 1..n
+ * (treinos antigos podem ter ordem repetida). As séries (peso/reps) NÃO são
+ * copiadas de propósito —
  * cada dia de treino deve registrar sua própria carga. O pré-preenchimento
  * com a última carga usada (buscarUltimaCarga) já resolve a conveniência
  * de não precisar redigitar o peso do zero.
@@ -184,8 +200,9 @@ export async function duplicarTreino(treinoOrigemId) {
   // Adiciona os exercícios em sequência, preservando a ordem original.
   // Feito um por um (não em paralelo) para garantir que a ordem final
   // no banco reflita exatamente a ordem do treino de origem.
-  for (const item of exerciciosOrigem) {
-    await adicionarExercicioAoTreino(novoTreino.id, item.exercicios.id, item.ordem)
+  // Copia na ordem em que aparecem na tela (o par fica vizinho).
+  for (const { exercicioId, ordem, grupoId } of planoDeCopia(ordemDeExibicao(exerciciosOrigem))) {
+    await adicionarExercicioAoTreino(novoTreino.id, exercicioId, ordem, grupoId)
   }
 
   return novoTreino
@@ -199,9 +216,12 @@ export async function duplicarTreino(treinoOrigemId) {
 export async function listarExerciciosDoTreino(treinoId) {
   const { data, error } = await supabase
     .from('treino_exercicios')
-    .select('id, ordem, exercicios(id, nome), series(id, peso, repeticoes, numero_serie, drop_ordem)')
+    .select(
+      'id, ordem, grupo_id, exercicios(id, nome), series(id, peso, repeticoes, numero_serie, drop_ordem)'
+    )
     .eq('treino_id', treinoId)
     .order('ordem', { ascending: true })
+    .order('id', { ascending: true }) // desempate estável para ordem repetida
 
   if (error) throw error
 

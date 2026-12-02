@@ -6,6 +6,7 @@ import {
   listarExerciciosDoTreino,
   trocarExercicio,
 } from '../services/treinoService'
+import { proximaOrdem } from '../utils/exerciciosDoTreino'
 
 export function SelecaoExercicio() {
   const { treinoId } = useParams()
@@ -42,9 +43,10 @@ export function SelecaoExercicio() {
     if (treinoExercicioParaTrocar) {
       await trocarExercicio(treinoExercicioParaTrocar, exercicioId)
     } else {
-      // Descobre a próxima "ordem" com base em quantos exercícios já existem no treino
+      // Próxima "ordem" = maior ordem + 1 (a quantidade repetiria uma ordem
+      // já usada depois de remover um exercício)
       const exerciciosDoTreino = await listarExerciciosDoTreino(treinoId)
-      await adicionarExercicioAoTreino(treinoId, exercicioId, exerciciosDoTreino.length + 1)
+      await adicionarExercicioAoTreino(treinoId, exercicioId, proximaOrdem(exerciciosDoTreino))
     }
     navigate(`/treino/${treinoId}`)
   }
