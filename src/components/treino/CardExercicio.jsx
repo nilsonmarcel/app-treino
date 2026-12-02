@@ -33,6 +33,8 @@ export function CardExercicio({
   onSerieAtualizadaLocalmente,
   onExercicioRemovido,
   onDescansoIniciar,
+  podeJuntarComProximo = false,
+  onJuntarComProximo,
 }) {
   // Drops (etapas de drop-set) ficam logo abaixo da série principal deles e
   // não contam como série: numeração e contadores usam só as principais.
@@ -108,7 +110,12 @@ export function CardExercicio({
       drop_ordem: dropOrdem,
     }
     onSerieAdicionada(treinoExercicio.id, serieOtimista)
-    onDescansoIniciar?.(descanso)
+    // Quem decide se o descanso começa é o treino (num bi-set, só depois do
+    // par); o card só informa o que foi salvo.
+    onDescansoIniciar?.(descanso, {
+      treinoExercicioId: treinoExercicio.id,
+      novaPrincipal: dropOrdem === 0,
+    })
 
     setOcupado(true)
     try {
@@ -380,6 +387,14 @@ export function CardExercicio({
 
       {expandido && (
         <div className="flex items-center justify-end gap-1 mt-3 text-xs text-texto-secundario">
+          {podeJuntarComProximo && (
+            <button
+              onClick={onJuntarComProximo}
+              className="mr-auto text-acento font-medium py-1.5"
+            >
+              Bi-set com o próximo
+            </button>
+          )}
           <span>Descanso</span>
           <button
             onClick={() => handleAjustarDescanso(-15)}

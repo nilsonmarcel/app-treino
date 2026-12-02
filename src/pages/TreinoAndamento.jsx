@@ -5,7 +5,15 @@ import {
   finalizarTreino,
   buscarTreino,
   renomearTreino,
+  definirGrupo,
 } from '../services/treinoService'
+import {
+  decidirDescanso,
+  montarBlocos,
+  parDe,
+  proximoParaJuntar,
+} from '../utils/exerciciosDoTreino'
+import { lerDescanso } from '../utils/descanso'
 import { buscarHistoricoSeries } from '../services/exercicioService'
 import { CardExercicio } from '../components/treino/CardExercicio'
 import { BarraDescanso } from '../components/treino/BarraDescanso'
@@ -100,7 +108,80 @@ export function TreinoAndamento() {
   }
 
   function handleExercicioRemovido(treinoExercicioId) {
-    setExerciciosDoTreino((atual) => atual.filter((item) => item.id !== treinoExercicioId))
+    // Remover um exercício do bi-set desfaz o par: o outro volta a ser normal.
+    const par = parDe(exerciciosDoTreino, treinoExercicioId)
+    const outro = par && (par.a.id === treinoExercicioId ? par.b : par.a)
+    setExerciciosDoTreino((atual) =>
+      atual
+        .filter((item) => item.id !== treinoExercicioId)
+        .map((item) => (outro && item.id === outro.id ? { ...item, grupo_id: null } : item))
+    )
+    // Best-effort: um grupo com um só exercício já é tratado como normal.
+    if (outro) definirGrupo([outro.id], null).catch((err) => console.error(err))
+  }
+
+  // O card avisa que salvou uma série/drop; aqui decide se o descanso
+  // começa. Num bi-set, só quando a rodada do par fecha, com o descanso do
+  // segundo exercício. `exerciciosDoTreino` ainda é o estado antes da série.
+  function handleDescansoIniciar(segundosDoCard, { treinoExercicioId, novaPrincipal }) {
+    const { iniciar, exercicioIdDoDescanso } = decidirDescanso(
+      exerciciosDoTreino,
+      treinoExercicioId,
+      novaPrincipal
+    )
+    if (!iniciar) return
+    const doProprio =
+      exerciciosDoTreino.find((item) => item.id === treinoExercicioId)?.exercicios.id ===
+      exercicioIdDoDescanso
+    descanso.iniciar(doProprio ? segundosDoCard : lerDescanso(exercicioIdDoDescanso))
+  }
+
+  function atualizarGrupoLocal(ids, grupoId) {
+    setExerciciosDoTreino((atual) =>
+      atual.map((item) => (ids.includes(item.id) ? { ...item, grupo_id: grupoId } : item))
+    )
+  }
+
+  async function handleJuntarComProximo(treinoExercicioId) {
+    const proximo = proximoParaJuntar(exerciciosDoTreino, treinoExercicioId)
+    if (!proximo) return
+    const ids = [treinoExercicioId, proximo.id]
+    const grupoId = crypto.randomUUID()
+    try {
+      await definirGrupo(ids, grupoId)
+      atualizarGrupoLocal(ids, grupoId)
+    } catch {
+      alert('Não foi possível montar o bi-set. Tente novamente.')
+    }
+  }
+
+  async function handleDesfazerBiset(itens) {
+    const ids = itens.map((item) => item.id)
+    try {
+      await definirGrupo(ids, null)
+      atualizarGrupoLocal(ids, null)
+    } catch {
+      alert('Não foi possível desfazer o bi-set. Tente novamente.')
+    }
+  }
+
+  function renderCard(item) {
+    return (
+      <CardExercicio
+        key={item.id}
+        treinoId={treinoId}
+        treinoExercicio={item}
+        historico={historicos[item.id] || []}
+        onSerieAdicionada={handleSerieAdicionada}
+        onSerieSubstituida={handleSerieSubstituida}
+        onSerieRemovidaLocalmente={handleSerieRemovidaLocalmente}
+        onSerieAtualizadaLocalmente={handleSerieAtualizadaLocalmente}
+        onExercicioRemovido={handleExercicioRemovido}
+        onDescansoIniciar={handleDescansoIniciar}
+        podeJuntarComProximo={!!proximoParaJuntar(exerciciosDoTreino, item.id)}
+        onJuntarComProximo={() => handleJuntarComProximo(item.id)}
+      />
+    )
   }
 
   function handleAbrirEdicaoNome() {
@@ -186,20 +267,29 @@ export function TreinoAndamento() {
           <p className="text-texto-secundario text-sm text-center py-8">Carregando...</p>
         ) : (
           <div className="flex flex-col gap-4">
-            {exerciciosDoTreino.map((item) => (
-              <CardExercicio
-                key={item.id}
-                treinoId={treinoId}
-                treinoExercicio={item}
-                historico={historicos[item.id] || []}
-                onSerieAdicionada={handleSerieAdicionada}
-                onSerieSubstituida={handleSerieSubstituida}
-                onSerieRemovidaLocalmente={handleSerieRemovidaLocalmente}
-                onSerieAtualizadaLocalmente={handleSerieAtualizadaLocalmente}
-                onExercicioRemovido={handleExercicioRemovido}
-                onDescansoIniciar={descanso.iniciar}
-              />
-            ))}
+            {montarBlocos(exerciciosDoTreino).map((bloco) =>
+              bloco.tipo === 'unico' ? (
+                renderCard(bloco.itens[0])
+              ) : (
+                <div
+                  key={bloco.grupoId}
+                  className="rounded-2xl border border-acento/60 p-1.5 flex flex-col gap-1.5"
+                >
+                  <div className="flex items-center justify-between px-2 pt-1">
+                    <span className="font-display text-xs font-semibold tracking-widest uppercase text-acento">
+                      Bi-set
+                    </span>
+                    <button
+                      onClick={() => handleDesfazerBiset(bloco.itens)}
+                      className="text-texto-secundario hover:text-texto text-xs font-medium px-1.5 py-1"
+                    >
+                      Desfazer
+                    </button>
+                  </div>
+                  {bloco.itens.map(renderCard)}
+                </div>
+              )
+            )}
 
             {exerciciosDoTreino.length === 0 && (
               <p className="text-texto-secundario text-sm text-center py-8">
