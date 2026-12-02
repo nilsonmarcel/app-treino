@@ -67,5 +67,6 @@ Usamos commits semânticos:
 - [x] Nome do treino e coluna "Anterior" série a série
 - [x] Histórico e evolução por exercício (gráfico de carga máxima)
 - [x] Timer de descanso entre séries (por exercício, com vibração e bipe)
+- [x] Drop-set (etapas de drop dentro da série)
 
 🎉 **MVP + v1.1 (Treino Editável) completos!**

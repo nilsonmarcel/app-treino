@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { buscarExercicio, buscarHistoricoCompleto } from '../services/exercicioService'
 import { resumoEvolucao } from '../utils/evolucao'
 import { formatarData } from '../utils/formatarData'
+import { dropOrdemDe } from '../utils/series'
 import { GraficoEvolucao } from '../components/treino/GraficoEvolucao'
 
 /**
@@ -90,9 +91,12 @@ export function HistoricoExercicio() {
                       </p>
                       <div className="flex flex-col gap-1">
                         {sessao.series.map((serie) => (
-                          <div key={serie.id} className="flex gap-4 text-sm">
+                          <div
+                            key={serie.id}
+                            className={`flex gap-4 text-sm ${dropOrdemDe(serie) > 0 ? 'ml-6' : ''}`}
+                          >
                             <span className="text-texto-secundario w-4 text-center">
-                              {serie.numero_serie}
+                              {dropOrdemDe(serie) > 0 ? '↳' : serie.numero_serie}
                             </span>
                             <span className="font-display">
                               {serie.peso}kg{' '}

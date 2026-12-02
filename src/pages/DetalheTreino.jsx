@@ -7,6 +7,7 @@ import {
 } from '../services/treinoService'
 import { supabase } from '../services/supabaseClient'
 import { formatarDataHora } from '../utils/formatarData'
+import { dropOrdemDe, seriesPrincipais } from '../utils/series'
 import { Button } from '../components/ui/Button'
 
 export function DetalheTreino() {
@@ -48,7 +49,11 @@ export function DetalheTreino() {
     }
   }
 
-  const totalSeries = exercicios.reduce((total, item) => total + item.series.length, 0)
+  // Drops fazem parte da série: não entram na contagem.
+  const totalSeries = exercicios.reduce(
+    (total, item) => total + seriesPrincipais(item.series).length,
+    0
+  )
 
   return (
     <div className="min-h-screen px-4 py-6">
@@ -90,17 +95,26 @@ export function DetalheTreino() {
                     <span className="text-texto-secundario text-xs shrink-0 ml-2">Evolução →</span>
                   </button>
                   <div className="flex flex-col gap-2">
-                    {item.series.map((serie) => (
-                      <div
-                        key={serie.id}
-                        className="flex items-center justify-between bg-fundo rounded-lg px-3 py-2 text-sm"
-                      >
-                        <span className="text-texto-secundario">Série {serie.numero_serie}</span>
-                        <span className="font-display font-semibold text-base">
-                          {serie.peso}kg <span className="text-texto-secundario font-sans font-normal">x</span> {serie.repeticoes}
-                        </span>
-                      </div>
-                    ))}
+                    {item.series.map((serie) => {
+                      const éDrop = dropOrdemDe(serie) > 0
+                      return (
+                        <div
+                          key={serie.id}
+                          className={`flex items-center justify-between rounded-lg px-3 text-sm ${
+                            éDrop ? 'ml-6 py-1.5 border border-borda' : 'bg-fundo py-2'
+                          }`}
+                        >
+                          <span className="text-texto-secundario">
+                            {éDrop ? '↳ Drop' : `Série ${serie.numero_serie}`}
+                          </span>
+                          <span
+                            className={`font-display text-base ${éDrop ? 'font-medium' : 'font-semibold'}`}
+                          >
+                            {serie.peso}kg <span className="text-texto-secundario font-sans font-normal">x</span> {serie.repeticoes}
+                          </span>
+                        </div>
+                      )
+                    })}
                   </div>
                 </div>
               ))}
