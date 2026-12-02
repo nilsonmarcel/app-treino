@@ -7,7 +7,7 @@ import {
 } from '../services/treinoService'
 import { supabase } from '../services/supabaseClient'
 import { formatarDataHora } from '../utils/formatarData'
-import { dropOrdemDe, seriesPrincipais } from '../utils/series'
+import { dropOrdemDe, renumerarSeries, seriesPrincipais } from '../utils/series'
 import { Button } from '../components/ui/Button'
 
 export function DetalheTreino() {
@@ -95,7 +95,9 @@ export function DetalheTreino() {
                     <span className="text-texto-secundario text-xs shrink-0 ml-2">Evolução →</span>
                   </button>
                   <div className="flex flex-col gap-2">
-                    {item.series.map((serie) => {
+                    {/* Renumera 1..n: o número salvo tem buracos quando uma
+                        série foi removida. Drops seguem a série-pai. */}
+                    {renumerarSeries(item.series).map((serie) => {
                       const éDrop = dropOrdemDe(serie) > 0
                       return (
                         <div
