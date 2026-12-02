@@ -46,14 +46,18 @@ export async function removerSerie(serieId) {
 }
 
 /**
- * Remove uma série principal junto com as etapas de drop dela (todas têm o
- * mesmo número de série dentro do mesmo exercício do treino).
+ * Remove uma série principal junto com as etapas de drop dela. A principal
+ * sai pelo id (dados antigos podem ter duas principais com o mesmo número);
+ * os drops, pelo número da série dentro do mesmo exercício do treino.
  */
-export async function removerSerieComDrops(treinoExercicioId, numeroSerie) {
-  const { error } = await supabase
+export async function removerSerieComDrops(serieId, treinoExercicioId, numeroSerie) {
+  const { error: erroDrops } = await supabase
     .from('series')
     .delete()
     .eq('treino_exercicio_id', treinoExercicioId)
     .eq('numero_serie', numeroSerie)
-  if (error) throw error
+    .gt('drop_ordem', 0)
+  if (erroDrops) throw erroDrops
+
+  await removerSerie(serieId)
 }

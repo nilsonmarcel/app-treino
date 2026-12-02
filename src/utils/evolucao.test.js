@@ -178,3 +178,11 @@ describe('agruparSessoes com drop-set', () => {
     expect(agruparSessoes(linhas)[0].series.map((x) => x.numero_serie)).toEqual([1, 2])
   })
 })
+
+describe('agruparSessoes com número de série repetido (dado antigo)', () => {
+  it('não mostra o mesmo número duas vezes', () => {
+    const serie = (id, n) => ({ id, numero_serie: n, peso: 20, repeticoes: 10 })
+    const linhas = [{ ordem: 1, treinos: treinoA, series: [serie('a', 1), serie('b', 3), serie('c', 3)] }]
+    expect(agruparSessoes(linhas)[0].series.map((x) => x.numero_serie)).toEqual([1, 2, 3])
+  })
+})

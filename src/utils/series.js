@@ -57,3 +57,29 @@ export function sugestaoProximaSerie(historico, numeroSerie) {
     null
   )
 }
+
+/**
+ * Renumera as séries principais 1..n, na ordem real em que aparecem (posição
+ * do exercício no treino via `ordem`, se houver; depois nº salvo e etapa de
+ * drop). O número salvo não serve para comparar/exibir: remover uma série
+ * deixa buraco, versões antigas do app repetiam números e um exercício pode
+ * aparecer duas vezes no treino. Cada drop herda o número da série principal
+ * logo antes dele; um drop sem série principal ganha um número próprio.
+ */
+export function renumerarSeries(series) {
+  let numero = 0
+  let chaveAnterior = null
+  return [...series]
+    .sort(
+      (a, b) =>
+        (a.ordem ?? 0) - (b.ordem ?? 0) ||
+        a.numero_serie - b.numero_serie ||
+        dropOrdemDe(a) - dropOrdemDe(b)
+    )
+    .map((serie) => {
+      const chave = `${serie.ordem ?? 0}:${serie.numero_serie}`
+      if (éPrincipal(serie) || chave !== chaveAnterior) numero += 1
+      chaveAnterior = chave
+      return { ...serie, numero_serie: numero, drop_ordem: dropOrdemDe(serie) }
+    })
+}

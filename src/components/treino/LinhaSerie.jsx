@@ -54,7 +54,7 @@ export function LinhaSerie({
     if (!confirm(aviso)) return
     try {
       if (comDrops) {
-        await removerSerieComDrops(treinoExercicioId, serie.numero_serie)
+        await removerSerieComDrops(serie.id, treinoExercicioId, serie.numero_serie)
       } else {
         await removerSerie(serie.id)
       }

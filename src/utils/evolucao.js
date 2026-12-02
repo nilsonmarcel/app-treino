@@ -1,4 +1,4 @@
-import { dropOrdemDe } from './series'
+import { renumerarSeries } from './series'
 
 /**
  * Funções puras para o histórico/evolução de um exercício. Ficam separadas
@@ -44,28 +44,10 @@ export function agruparSessoes(linhas) {
 
   return [...porTreino.values()]
     .map((sessao) => {
-      // Ordena pela posição do exercício no treino, pelo nº da série e pela
-      // etapa de drop, e renumera as séries principais 1..n: cada entrada do
-      // treino numera as próprias séries a partir de 1 (e remover uma série
-      // deixa buraco), então o número salvo não serve para exibição quando o
-      // exercício aparece duas vezes. Drops herdam o número da série-pai.
-      let numero = 0
-      let chaveAnterior = null
-      const series = [...sessao.series]
-        .sort(
-          (a, b) =>
-            a.ordem - b.ordem ||
-            a.numero_serie - b.numero_serie ||
-            dropOrdemDe(a) - dropOrdemDe(b)
-        )
-        .map(({ ordem, ...serie }) => {
-          const chave = `${ordem}:${serie.numero_serie}`
-          if (chave !== chaveAnterior) {
-            numero += 1
-            chaveAnterior = chave
-          }
-          return { ...serie, numero_serie: numero, drop_ordem: dropOrdemDe(serie) }
-        })
+      // Cada entrada do treino numera as próprias séries a partir de 1 (e
+      // remover uma série deixa buraco): renumera 1..n na ordem do treino,
+      // com os drops sob a série-pai. `ordem` só serve para isso.
+      const series = renumerarSeries(sessao.series).map(({ ordem: _ordem, ...serie }) => serie)
       return { ...sessao, series, pesoMaximo: Math.max(...series.map((s) => s.peso)) }
     })
     .sort(porDataDesc)

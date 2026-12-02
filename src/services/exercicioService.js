@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient'
 import { agruparSessoes, resumirExerciciosFeitos, buscarTodasAsPaginas } from '../utils/evolucao'
-import { ordenarSeries } from '../utils/series'
+import { renumerarSeries } from '../utils/series'
 
 /**
  * Lista todos os grupos musculares (catálogo fixo do app).
@@ -86,7 +86,9 @@ export async function buscarHistoricoSeries(exercicioId) {
     .order('drop_ordem', { ascending: true })
 
   if (erro2) throw erro2
-  return ordenarSeries(series)
+  // Renumera 1..n (sem buracos de séries removidas): a "2ª série da última
+  // vez" é a 2ª que foi feita, não a que ficou salva com o número 2.
+  return renumerarSeries(series)
 }
 
 /**
