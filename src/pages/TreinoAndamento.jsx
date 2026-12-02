@@ -10,6 +10,7 @@ import { buscarHistoricoSeries } from '../services/exercicioService'
 import { CardExercicio } from '../components/treino/CardExercicio'
 import { BarraDescanso } from '../components/treino/BarraDescanso'
 import { useTimerDescanso } from '../hooks/useTimerDescanso'
+import { seriesPrincipais } from '../utils/series'
 
 export function TreinoAndamento() {
   const { treinoId } = useParams()
@@ -133,7 +134,11 @@ export function TreinoAndamento() {
     }
   }
 
-  const totalSeries = exerciciosDoTreino.reduce((total, item) => total + item.series.length, 0)
+  // Drops fazem parte da série: não entram na contagem.
+  const totalSeries = exerciciosDoTreino.reduce(
+    (total, item) => total + seriesPrincipais(item.series).length,
+    0
+  )
 
   return (
     <div className={`min-h-screen px-4 py-6 ${descanso.ativo ? 'pb-52' : 'pb-28'}`}>

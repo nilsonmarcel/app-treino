@@ -1,12 +1,24 @@
 import { useState } from 'react'
-import { atualizarSerie, removerSerie } from '../../services/serieService'
+import { atualizarSerie, removerSerie, removerSerieComDrops } from '../../services/serieService'
+import { dropOrdemDe } from '../../utils/series'
 
 /**
  * Uma linha da "tabela de séries" de um exercício. Renderiza como células
  * de grid soltas (sem wrapper próprio) para se alinhar com o cabeçalho
  * (Série | Anterior | Peso | Reps) definido no componente pai.
+ *
+ * Também serve para uma etapa de drop-set: mostra `↳` no lugar do número.
+ * `quantidadeDrops` é quantos drops a série principal tem (0 para drops).
  */
-export function LinhaSerie({ serie, anterior, onSerieAtualizada, onSerieRemovida }) {
+export function LinhaSerie({
+  serie,
+  treinoExercicioId,
+  quantidadeDrops = 0,
+  anterior,
+  onSerieAtualizada,
+  onSerieRemovida,
+}) {
+  const éDrop = dropOrdemDe(serie) > 0
   const [editando, setEditando] = useState(false)
   const [peso, setPeso] = useState(serie.peso)
   const [repeticoes, setRepeticoes] = useState(serie.repeticoes)
@@ -33,9 +45,19 @@ export function LinhaSerie({ serie, anterior, onSerieAtualizada, onSerieRemovida
   }
 
   async function handleRemover() {
-    if (!confirm(`Remover a série ${serie.numero_serie}?`)) return
+    const comDrops = !éDrop && quantidadeDrops > 0
+    const aviso = éDrop
+      ? 'Remover este drop?'
+      : comDrops
+        ? `Remover a série ${serie.numero_serie} e ${quantidadeDrops === 1 ? 'o drop' : `os ${quantidadeDrops} drops`}?`
+        : `Remover a série ${serie.numero_serie}?`
+    if (!confirm(aviso)) return
     try {
-      await removerSerie(serie.id)
+      if (comDrops) {
+        await removerSerieComDrops(treinoExercicioId, serie.numero_serie)
+      } else {
+        await removerSerie(serie.id)
+      }
       onSerieRemovida(serie.id)
     } catch {
       alert('Não foi possível remover a série. Tente novamente.')
@@ -44,7 +66,9 @@ export function LinhaSerie({ serie, anterior, onSerieAtualizada, onSerieRemovida
 
   return (
     <>
-      <div className="text-texto-secundario text-sm text-center">{serie.numero_serie}</div>
+      <div className="text-texto-secundario text-sm text-center">
+        {éDrop ? '↳' : serie.numero_serie}
+      </div>
       <div className="text-texto-secundario text-xs text-center">{textoAnterior}</div>
 
       {editando ? (

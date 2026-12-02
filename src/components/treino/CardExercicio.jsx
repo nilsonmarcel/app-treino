@@ -4,6 +4,15 @@ import { adicionarSerie } from '../../services/serieService'
 import { removerExercicioDoTreino } from '../../services/treinoService'
 import { LinhaSerie } from './LinhaSerie'
 import { formatarTempo, lerDescanso, salvarDescanso } from '../../utils/descanso'
+import {
+  dropOrdemDe,
+  dropsDa,
+  encontrarAnterior,
+  ordenarSeries,
+  proximoNumeroSerie,
+  seriesPrincipais,
+  sugestaoProximaSerie,
+} from '../../utils/series'
 
 /**
  * Mostra um exercício do treino como uma tabela de séries:
@@ -25,20 +34,35 @@ export function CardExercicio({
   onExercicioRemovido,
   onDescansoIniciar,
 }) {
-  const series = treinoExercicio.series
-  const proximoNumero = series.length + 1
+  // Drops (etapas de drop-set) ficam logo abaixo da série principal deles e
+  // não contam como série: numeração e contadores usam só as principais.
+  const series = ordenarSeries(treinoExercicio.series)
+  const principais = seriesPrincipais(series)
+  const proximoNumero = proximoNumeroSerie(series)
 
   // Referência histórica para a PRÓXIMA série específica (ex: a 3ª série
   // de hoje se compara com a 3ª série da última vez, não com a última
   // série registrada de qualquer número).
-  const historicoProximaSerie =
-    historico.find((h) => h.numero_serie === proximoNumero) ||
-    historico[historico.length - 1] ||
-    null
+  const historicoProximaSerie = sugestaoProximaSerie(historico, proximoNumero)
+
+  // Drop só entra na última série principal: é feito logo depois dela, sem
+  // descanso. A próxima etapa é a maior já usada + 1 (remover um drop do
+  // meio não pode fazer o próximo repetir uma etapa existente).
+  const ultimaPrincipal = principais[principais.length - 1] ?? null
+  const dropsDaUltima = ultimaPrincipal ? dropsDa(series, ultimaPrincipal.numero_serie) : []
+  const proximoDropOrdem =
+    dropsDaUltima.length > 0 ? Math.max(...dropsDaUltima.map(dropOrdemDe)) + 1 : 1
+  const anteriorProximoDrop = ultimaPrincipal
+    ? encontrarAnterior(historico, ultimaPrincipal.numero_serie, proximoDropOrdem)
+    : null
 
   const [peso, setPeso] = useState(historicoProximaSerie?.peso ?? '')
   const [repeticoes, setRepeticoes] = useState(historicoProximaSerie?.repeticoes ?? '')
   const [salvando, setSalvando] = useState(false)
+  const [dropAberto, setDropAberto] = useState(false)
+  const [pesoDrop, setPesoDrop] = useState('')
+  const [repsDrop, setRepsDrop] = useState('')
+  const [salvandoDrop, setSalvandoDrop] = useState(false)
   const [removendo, setRemovendo] = useState(false)
   const exercicioId = treinoExercicio.exercicios.id
   const [descanso, setDescanso] = useState(() => lerDescanso(exercicioId))
@@ -56,42 +80,70 @@ export function CardExercicio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proximoNumero])
 
+  // Mesma ideia para o próximo drop: sugere a mesma etapa da última vez
+  // (vazio se não houver).
+  const chaveProximoDrop = `${ultimaPrincipal?.numero_serie}:${proximoDropOrdem}`
+  useEffect(() => {
+    setPesoDrop(anteriorProximoDrop?.peso ?? '')
+    setRepsDrop(anteriorProximoDrop?.repeticoes ?? '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveProximoDrop])
+
   // Exercício sem série ainda não pode ser recolhido — não faria sentido
   // esconder a tabela do único exercício "em aberto".
-  const expandido = series.length === 0 ? true : expandidoPeloUsuario
+  const expandido = principais.length === 0 ? true : expandidoPeloUsuario
 
   const pesoMaximo = series.length > 0 ? Math.max(...series.map((s) => s.peso)) : null
 
-  async function handleAdicionarSerie() {
-    if (!peso || !repeticoes) return
-
-    // UI otimista: mostra a série na tela IMEDIATAMENTE, sem esperar o
-    // servidor confirmar. Isso elimina a demora percebida pelo usuário.
-    const numeroSerie = proximoNumero
+  // UI otimista: mostra a série (ou o drop) na tela IMEDIATAMENTE, sem
+  // esperar o servidor confirmar. Isso elimina a demora percebida pelo
+  // usuário. Também (re)inicia o descanso: depois de um drop, o descanso
+  // conta a partir da última etapa.
+  async function salvarComUiOtimista(pesoNovo, repsNovas, numeroSerie, dropOrdem, setOcupado) {
     const serieOtimista = {
       id: `temp-${Date.now()}`,
-      peso: Number(peso),
-      repeticoes: Number(repeticoes),
+      peso: Number(pesoNovo),
+      repeticoes: Number(repsNovas),
       numero_serie: numeroSerie,
+      drop_ordem: dropOrdem,
     }
     onSerieAdicionada(treinoExercicio.id, serieOtimista)
     onDescansoIniciar?.(descanso)
 
-    setSalvando(true)
+    setOcupado(true)
     try {
       const serieSalva = await adicionarSerie(
         treinoExercicio.id,
-        Number(peso),
-        Number(repeticoes),
-        numeroSerie
+        Number(pesoNovo),
+        Number(repsNovas),
+        numeroSerie,
+        dropOrdem
       )
       onSerieSubstituida(treinoExercicio.id, serieOtimista.id, serieSalva)
     } catch {
       onSerieRemovidaLocalmente(treinoExercicio.id, serieOtimista.id)
       alert('Não foi possível salvar a série. Verifique sua conexão e tente novamente.')
     } finally {
-      setSalvando(false)
+      setOcupado(false)
     }
+  }
+
+  function handleAdicionarSerie() {
+    if (!peso || !repeticoes) return
+    setDropAberto(false)
+    salvarComUiOtimista(peso, repeticoes, proximoNumero, 0, setSalvando)
+  }
+
+  function handleAdicionarDrop() {
+    if (!ultimaPrincipal || !pesoDrop || !repsDrop) return
+    // A linha continua aberta para mais uma etapa de drop.
+    salvarComUiOtimista(
+      pesoDrop,
+      repsDrop,
+      ultimaPrincipal.numero_serie,
+      proximoDropOrdem,
+      setSalvandoDrop
+    )
   }
 
   function handleAjustarDescanso(delta) {
@@ -103,13 +155,20 @@ export function CardExercicio({
   }
 
   function handleSerieRemovida(serieId) {
-    onSerieRemovidaLocalmente(treinoExercicio.id, serieId)
+    // Remover uma série principal apaga os drops dela junto (no banco, via
+    // LinhaSerie); aqui tira os mesmos drops da tela.
+    const removida = series.find((s) => s.id === serieId)
+    const dropsJunto =
+      removida && dropOrdemDe(removida) === 0 ? dropsDa(series, removida.numero_serie) : []
+    for (const id of [serieId, ...dropsJunto.map((d) => d.id)]) {
+      onSerieRemovidaLocalmente(treinoExercicio.id, id)
+    }
   }
 
   async function handleRemoverExercicio() {
     const aviso =
-      series.length > 0
-        ? `Remover "${treinoExercicio.exercicios.nome}"? As ${series.length} série(s) registradas serão apagadas.`
+      principais.length > 0
+        ? `Remover "${treinoExercicio.exercicios.nome}"? As ${principais.length} série(s) registradas serão apagadas.`
         : `Remover "${treinoExercicio.exercicios.nome}" do treino?`
 
     if (!confirm(aviso)) return
@@ -125,9 +184,9 @@ export function CardExercicio({
   }
 
   function handleTrocarExercicio() {
-    if (series.length > 0) {
+    if (principais.length > 0) {
       const confirmou = confirm(
-        `Esse exercício já tem ${series.length} série(s) registradas. Ao trocar, as séries continuam salvas, mas passam a pertencer ao novo exercício. Deseja continuar?`
+        `Esse exercício já tem ${principais.length} série(s) registradas. Ao trocar, as séries continuam salvas, mas passam a pertencer ao novo exercício. Deseja continuar?`
       )
       if (!confirmou) return
     }
@@ -142,10 +201,10 @@ export function CardExercicio({
     <div className="bg-superficie border border-borda rounded-xl p-4">
       <div className="flex items-start justify-between mb-3">
         <button
-          onClick={() => series.length > 0 && setExpandidoPeloUsuario((v) => !v)}
+          onClick={() => principais.length > 0 && setExpandidoPeloUsuario((v) => !v)}
           className="flex items-center gap-2 text-left flex-1 min-w-0"
         >
-          {series.length > 0 && (
+          {principais.length > 0 && (
             <span
               className={`text-texto-secundario text-xs shrink-0 transition-transform ${
                 expandido ? 'rotate-90' : ''
@@ -160,7 +219,7 @@ export function CardExercicio({
             </h3>
             {!expandido && (
               <p className="text-texto-secundario text-xs mt-0.5">
-                {series.length} {series.length === 1 ? 'série' : 'séries'} · {pesoMaximo}kg máx
+                {principais.length} {principais.length === 1 ? 'série' : 'séries'} · {pesoMaximo}kg máx
               </p>
             )}
           </div>
@@ -226,11 +285,65 @@ export function CardExercicio({
             <LinhaSerie
               key={serie.id}
               serie={serie}
-              anterior={historico.find((h) => h.numero_serie === serie.numero_serie)}
+              treinoExercicioId={treinoExercicio.id}
+              quantidadeDrops={
+                dropOrdemDe(serie) === 0 ? dropsDa(series, serie.numero_serie).length : 0
+              }
+              anterior={encontrarAnterior(historico, serie.numero_serie, dropOrdemDe(serie))}
               onSerieAtualizada={handleSerieAtualizada}
               onSerieRemovida={handleSerieRemovida}
             />
           ))}
+
+          {/* Drop-set: etapa extra da última série, sem descanso */}
+          {ultimaPrincipal && dropAberto && (
+            <>
+              <div className="text-texto-secundario text-sm text-center">↳</div>
+              <div className="text-texto-secundario text-xs text-center">
+                {anteriorProximoDrop
+                  ? `${anteriorProximoDrop.peso}x${anteriorProximoDrop.repeticoes}`
+                  : '—'}
+              </div>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.5"
+                min="0"
+                value={pesoDrop}
+                onChange={(e) => setPesoDrop(e.target.value)}
+                aria-label="Peso do drop"
+                className="w-full rounded-md bg-fundo border border-borda px-1 py-1.5
+                           text-center font-display text-base focus:outline-none focus:border-acento"
+              />
+              <input
+                type="number"
+                inputMode="numeric"
+                min="0"
+                value={repsDrop}
+                onChange={(e) => setRepsDrop(e.target.value)}
+                aria-label="Repetições do drop"
+                className="w-full rounded-md bg-fundo border border-borda px-1 py-1.5
+                           text-center font-display text-base focus:outline-none focus:border-acento"
+              />
+              <button
+                onClick={handleAdicionarDrop}
+                disabled={salvandoDrop || !pesoDrop || !repsDrop}
+                aria-label="Adicionar drop"
+                className="text-acento text-center text-xl leading-none disabled:opacity-40"
+              >
+                +
+              </button>
+            </>
+          )}
+          {ultimaPrincipal && (
+            <button
+              onClick={() => setDropAberto((v) => !v)}
+              style={{ gridColumn: '1 / -1' }}
+              className="justify-self-start text-acento text-xs font-medium py-1 -my-1"
+            >
+              {dropAberto ? 'Fechar drop' : `+ Drop na série ${ultimaPrincipal.numero_serie}`}
+            </button>
+          )}
 
           {/* Linha da próxima série, sempre editável */}
           <div className="text-texto-secundario text-sm text-center">{proximoNumero}</div>
