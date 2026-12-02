@@ -66,11 +66,18 @@ export async function buscarHistoricoSeries(exercicioId) {
   //    Sem isso, um treino_exercicio recém-criado (ex: por "duplicar treino",
   //    ainda sem séries) apareceria como "o mais recente" e a busca falharia
   //    silenciosamente, sempre retornando vazio.
+  //    - Só treinos FINALIZADOS: o treino em andamento (que já tem séries
+  //      depois de recarregar o app) não é "a última vez".
+  //    - `order('treinos(data)')` ordena as LINHAS pela data do treino. A
+  //      forma `order('data', { referencedTable: 'treinos' })` só ordena o
+  //      objeto embutido; as linhas vinham sem ordem e o limit(1) pegava o
+  //      primeiro treino gravado (o mais antigo), não o último.
   const { data: treinoExercicio, error: erro1 } = await supabase
     .from('treino_exercicios')
-    .select('id, treinos!inner(data), series!inner(id)')
+    .select('id, treinos!inner(data, finalizado), series!inner(id)')
     .eq('exercicio_id', exercicioId)
-    .order('data', { referencedTable: 'treinos', ascending: false })
+    .eq('treinos.finalizado', true)
+    .order('treinos(data)', { ascending: false })
     .limit(1)
     .maybeSingle()
 
